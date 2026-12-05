@@ -10,7 +10,8 @@ Vorschläge aus dem Code-Audit Dezember 2026.
 - **Abmelden beendet die Anmeldung auch auf dem Server:** Jede Anmeldung wird in der Datenbank vermerkt. Ein kopiertes
   Sitzungs-Cookie gilt nach „Abmelden“ nicht mehr. Unter *Profil → Sicherheit* stehen die angemeldeten Geräte, jedes
   lässt sich einzeln abmelden. Sperren eines Kontos beendet jetzt auch seine Anmeldungen. Sitzungen aus 3.5.x werden
-  in der ersten Woche nach dem Update einmal übernommen – niemand wird beim Update abgemeldet.
+  in der ersten Woche nach dem Update übernommen – niemand wird beim Update abgemeldet; wer sich aus einer solchen
+  Sitzung abmeldet, wird auf allen Geräten abgemeldet (damit auch Kopien des alten Cookies enden).
 - **Anmeldefaktoren ändern nur nach frischer Bestätigung:** Passkeys und Sicherheitsschlüssel, Authenticator-App und
   Wiederherstellungscodes lassen sich nur bis 10 Minuten nach der Anmeldung oder nach einer Bestätigung (Passwort bzw.
   Windows-Passwort oder zweiter Faktor) ändern.

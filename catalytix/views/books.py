@@ -388,7 +388,7 @@ def index():
         if len(clean) >= 4:
             conds.append(Book.isbn.ilike(f"%{clean}%"))
             if len(clean) == 10:
-                conds.append(Book.isbn == isbnlib.to_isbn13(clean))
+                conds.append(Book.isbn.in_(isbnlib.search_forms(clean)))
         query = query.filter(or_(*conds))
     if group == "allgemein":
         query = query.filter(Book.group_id.is_(None))
@@ -440,14 +440,14 @@ def api_catalog():
         return jsonify({"results": [], "more": False})
     like = f"%{_like_escape(q)}%"
     clean = isbnlib.clean_isbn(q)
-    isbn13 = isbnlib.to_isbn13(clean) if len(clean) in (10, 13) else None
+    isbn13 = isbnlib.search_forms(clean) if len(clean) in (10, 13) else None
     conds = [Book.title.ilike(like, escape="\\"), Book.subtitle.ilike(like, escape="\\"),
              Book.authors.ilike(like, escape="\\"), Book.tags.ilike(like, escape="\\"),
              Book.signature.ilike(like, escape="\\")]
     if len(clean) >= 4:
         conds.append(Book.isbn.ilike(f"%{clean}%"))
     if isbn13:
-        conds.append(Book.isbn == isbn13)
+        conds.append(Book.isbn.in_(isbn13))
     active = _active_loan_counts()
     base = (visible_books_query(current_user)
             .outerjoin(active, active.c.book_id == Book.id)
@@ -455,7 +455,7 @@ def api_catalog():
     # Exact matches (ISBN, call number) always first, then titles starting with the search text
     exact = [func.lower(Book.signature) == q.lower()]
     if isbn13:
-        exact.append(Book.isbn == isbn13)
+        exact.append(Book.isbn.in_(isbn13))
     rows = base.filter(or_(*exact)).order_by(Book.title).limit(SUGGEST_LIMIT).all()
     seen = {b.id for b, _n in rows}
     starts = f"{_like_escape(q)}%"
@@ -537,8 +537,8 @@ def reading_sample(book_id):
 
 # ---------------------------------------------------------------- Maintenance
 
-def _fill_book(book: Book) -> str | None:
-    """Apply the form; returns an error message (e.g. unknown location) or None."""
+def _fill_book(book: Book) -> list[tuple[str, str]]:
+    """Apply the form; returns the errors as (field, message) – e.g. invalid ISBN, unknown location."""
     from .locations import check as check_location
     previous_location = book.location or ""
     for field, maxlen in TEXT_FIELDS.items():
@@ -557,7 +557,7 @@ def _fill_book(book: Book) -> str | None:
         flash(_("Anzahl der Exemplare kann nicht kleiner als die aktuell verliehenen sein."), "warning")
     gid = request.form.get("group_id")
     book.group_id = _check_group_allowed(parse_id(gid)) if parse_id(gid) else None
-    return " ".join(e for e in (isbn_error, location_error) if e) or None
+    return [(f, e) for f, e in (("isbn", isbn_error), ("location", location_error)) if e]
 
 
 def _same_book(book: Book) -> Book | None:
@@ -592,9 +592,10 @@ def _add_copies(same: Book, add: int) -> int:
 def create():
     book = Book(copies=1)
     if request.method == "POST":
-        error = _fill_book(book)
-        if error:
-            form_error("location", error)        # the template shows what was typed
+        errors = _fill_book(book)
+        if errors:
+            for field, message in errors:        # the template shows what was typed
+                form_error(field, message)
         elif not book.title:
             form_error("title", _("Ein Titel ist erforderlich."))
         elif (same := _same_book(book)) is not None:
@@ -637,11 +638,12 @@ def edit(book_id):
     book = _get_managed_book(book_id)
     if request.method == "POST":
         old_url = book.cover_url
-        error = _fill_book(book)
-        if error or not book.title:
+        errors = _fill_book(book)
+        if errors or not book.title:
             db.session.rollback()                # nothing is saved – the form shows what was typed
-            if error:
-                form_error("location", error)
+            if errors:
+                for field, message in errors:
+                    form_error(field, message)
             else:
                 form_error("title", _("Ein Titel ist erforderlich."))
         else:

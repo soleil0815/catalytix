@@ -302,7 +302,7 @@ def _find_books(code: str, exact_only: bool = False):
         return found
     clean = isbnlib.clean_isbn(code)
     if len(clean) in (10, 13):
-        found = base.filter(Book.isbn == isbnlib.to_isbn13(clean)).all()
+        found = base.filter(Book.isbn.in_(isbnlib.search_forms(clean))).all()
         if found:
             return found
     if code.startswith("#") and parse_id(code[1:]):
@@ -617,14 +617,14 @@ def api_stock():
         return jsonify({"results": [], "more": False})
     like = f"%{_like_escape(q)}%"
     clean = isbnlib.clean_isbn(q)
-    isbn13 = isbnlib.to_isbn13(clean) if len(clean) in (10, 13) else None
+    isbn13 = isbnlib.search_forms(clean) if len(clean) in (10, 13) else None
     from ..models import occupied_counts
     on_loan = occupied_counts()          # loans plus copies held for reservations
     conds = [Book.title.ilike(like, escape="\\"), Book.subtitle.ilike(like, escape="\\"),
              Book.authors.ilike(like, escape="\\"), Book.tags.ilike(like, escape="\\"),
              Book.signature.ilike(like, escape="\\"), Book.isbn.ilike(like, escape="\\")]
     if isbn13:
-        conds.append(Book.isbn == isbn13)
+        conds.append(Book.isbn.in_(isbn13))
     base = (manageable_books_query(current_user)
             .outerjoin(on_loan, on_loan.c.book_id == Book.id)
             .add_columns(func.coalesce(on_loan.c.n, 0)))
@@ -634,7 +634,7 @@ def api_stock():
     # "77" would drop off the list with many partial matches
     exact_conds = [Book.signature == q, func.lower(Book.signature) == q.lower()]
     if isbn13:
-        exact_conds.append(Book.isbn == isbn13)
+        exact_conds.append(Book.isbn.in_(isbn13))
     exact_rows = base.filter(or_(*exact_conds)).order_by(Book.title).limit(12).all()
     exact_ids = {b.id for b, _n in exact_rows}
     rows = base.filter(or_(*conds)).filter(~Book.id.in_(exact_ids or {0})).order_by(Book.title).limit(60).all()

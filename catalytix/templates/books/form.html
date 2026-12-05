@@ -15,10 +15,11 @@
     <label for="isbn">ISBN</label>
     <div class="input-group">
       <input class="isbn-input" type="text" id="isbn" name="isbn" value="{{ field_value('isbn', book.isbn) }}" inputmode="numeric"
-             placeholder="978-3-…" autocomplete="off" {{ "autofocus" if is_new }} data-isbn-input>
+             placeholder="978-3-…" autocomplete="off" {{ "autofocus" if is_new }} data-isbn-input{{ field_attrs('isbn') }}>
       <button type="button" class="btn" data-scanner-open data-scanner-target="#isbn" title="{{ _("Mit Kamera scannen") }}">{{ icon("camera") }} <span>{{ _("Kamera") }}</span></button>
       <button type="button" class="btn primary" data-isbn-lookup>{{ icon("search") }} {{ _("Daten abrufen") }}</button>
     </div>
+    {{ field_error('isbn') }}
     <div class="hint" style="font-size: 12.5px; color: var(--muted); margin-top: 6px">
       {{ _('Tipp: Ein USB-/Bluetooth-Barcodescanner funktioniert direkt im Feld – der Scanner „tippt“ die ISBN und drückt <span class="kbd">Enter</span>.') }}</div>
     <div data-isbn-status style="margin-top: 12px"></div>

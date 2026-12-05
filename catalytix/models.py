@@ -922,8 +922,15 @@ def ensure_sqlite_autoincrement() -> list[str]:
             con.rollback()
         con.isolation_level = None               # manual BEGIN/COMMIT; PRAGMA foreign_keys only works outside one
         con.execute("PRAGMA foreign_keys=OFF")
-        con.execute("BEGIN IMMEDIATE")
         try:
+            con.execute("BEGIN IMMEDIATE")
+        except Exception as exc:  # noqa: BLE001 – e.g. locked by a CLI command or an old container: next start
+            log.warning("AUTOINCREMENT for %s postponed to the next start (database busy): %s",
+                        ", ".join(t for t, _ in todo), exc)
+            return []
+        try:
+            if con.execute("PRAGMA foreign_keys").fetchone()[0] != 0:
+                raise RuntimeError("foreign keys could not be switched off")   # DROP TABLE would cascade
             names = tuple(t for t, _sql in todo)
             before = _sqlite_schema_snapshot(con, names)
             for table, sql in todo:

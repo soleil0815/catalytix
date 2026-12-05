@@ -8,8 +8,9 @@ Suggestions from the code audit December 2026.
 **Security**
 - **Signing out also ends the sign-in on the server:** every sign-in is recorded in the database. A copied session
   cookie no longer works after "Sign out". *Profile → Security* lists the signed-in devices; each can be signed out on
-  its own. Locking an account now also ends its sign-ins. Sessions from 3.5.x are taken over once during the first
-  week after the update – nobody is signed out by the update.
+  its own. Locking an account now also ends its sign-ins. Sessions from 3.5.x are taken over during the first week
+  after the update – nobody is signed out by the update; signing out of such a session signs out all devices (so
+  copies of the old cookie end too).
 - **Changing sign-in factors needs a fresh confirmation:** passkeys and security keys, the authenticator app and
   recovery codes can only be changed up to 10 minutes after signing in or after a confirmation (password or Windows
   password, or the second factor).

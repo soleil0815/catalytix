@@ -34,6 +34,7 @@ from .models import User, UserSession, db, get_setting, set_setting
 log = logging.getLogger(__name__)
 
 SID_KEY = "sid"
+LEGACY_FLAG = "sid_legacy"              # this session was taken over from 3.5.x (attach_legacy)
 TOUCH_SECONDS = 300                     # last_seen_at is written at most this often
 MAX_IDLE = timedelta(hours=168)         # longest possible time without activity (autologout.MAX_HOURS)
 LEGACY_SETTING = "session_records_since"
@@ -66,6 +67,7 @@ def create(user: User) -> UserSession:
     db.session.add(rec)
     db.session.commit()
     session[SID_KEY] = token
+    session.pop(LEGACY_FLAG, None)
     setattr(g, _G_KEY, rec)
     return rec
 
@@ -93,7 +95,8 @@ def validate(user: User) -> bool:
 
 def attach_legacy(user: User) -> bool:
     """A signed-in session without a token: from 3.5.x (or a sign-in whose record could not be written). Within the
-    upgrade window it is accepted once and gets a record of its own; afterwards it is no longer valid."""
+    upgrade window it gets a record of its own (each copy of the old cookie would too, so signing out of such a
+    session ends all sessions of the account); after the window it is no longer valid."""
     since = get_setting(LEGACY_SETTING)
     if not since:                 # normally set at startup (mark_upgrade); e.g. startup steps skipped
         mark_upgrade()
@@ -102,6 +105,9 @@ def attach_legacy(user: User) -> bool:
         return False
     try:
         create(user)
+        # Copies of the old cookie (also without a token) would be taken over again on their next request – so
+        # signing out of a taken-over session ends all sessions of the account (see end_current)
+        session[LEGACY_FLAG] = True
     except Exception:  # noqa: BLE001 – e.g. database busy: accept this request, attach on the next one
         db.session.rollback()
         log.warning("Session record for %s could not be written – trying again on the next request",
@@ -134,7 +140,14 @@ def current_id() -> int | None:
 
 
 def end_current() -> None:
-    """Delete the record of this browser's session (signing out)."""
+    """Delete the record of this browser's session (signing out). For a session taken over from 3.5.x, end all
+    sessions of the account: copies of the old cookie carry no token and would otherwise be taken over again."""
+    if session.pop(LEGACY_FLAG, None):
+        rec: UserSession | None = g.get(_G_KEY)
+        user = db.session.get(User, rec.user_id) if rec is not None else None
+        if user is not None:
+            user.end_all_sessions()
+            db.session.commit()
     token = session.pop(SID_KEY, None)
     if isinstance(token, str) and token:
         UserSession.query.filter(UserSession.token_hash == _hash(token)).delete(synchronize_session=False)
@@ -151,16 +164,6 @@ def sign_out() -> None:
     logout_user()
 
 
-def end_others(user: User) -> int:
-    """Delete the records of all other sessions of this user (this one stays)."""
-    q = UserSession.query.filter(UserSession.user_id == user.id)
-    cur = current_id()
-    if cur is not None:
-        q = q.filter(UserSession.id != cur)
-    n: int = q.delete(synchronize_session=False)
-    return n
-
-
 def end_one(user: User, record_id: int) -> bool:
     """Sign out one other session of this user (list on the security page)."""
     if record_id == current_id():
@@ -173,11 +176,20 @@ def end_one(user: User, record_id: int) -> bool:
 
 def list_for(user: User) -> list[dict[str, Any]]:
     """The user's active sessions, newest activity first (security page)."""
+    from . import autologout
     cur = current_id()
+    now = datetime.now()
     rows = (UserSession.query.filter(UserSession.user_id == user.id)
             .order_by(UserSession.last_seen_at.desc(), UserSession.id.desc()).all())
-    return [{"id": r.id, "created_at": r.created_at, "last_seen_at": r.last_seen_at, "internal": bool(r.internal),
-             "current": r.id == cur} for r in rows]
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        # already signed out for inactivity (last_seen_at is written at most every TOUCH_SECONDS): not listed
+        idle = timedelta(seconds=autologout.limit_seconds(user, bool(r.internal)) + TOUCH_SECONDS)
+        if r.id != cur and r.last_seen_at is not None and r.last_seen_at < now - idle:
+            continue
+        out.append({"id": r.id, "created_at": r.created_at, "last_seen_at": r.last_seen_at,
+                    "internal": bool(r.internal), "current": r.id == cur})
+    return out
 
 
 def cleanup(now: datetime | None = None) -> int:

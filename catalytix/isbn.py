@@ -50,6 +50,18 @@ def to_isbn13(isbn: str) -> str:
     return core + str((10 - total % 10) % 10)
 
 
+def search_forms(isbn: str) -> list[str]:
+    """Stored forms an ISBN typed or scanned in a search can have: the ISBN-13 – and, for an ISBN-10 with a wrong
+    check digit, also what versions before 3.6 stored for it (ISBN-13 with a recomputed check digit)."""
+    isbn = clean_isbn(isbn)
+    forms = [to_isbn13(isbn)]
+    if re.fullmatch(r"\d{9}[\dX]", isbn) and not is_valid_isbn(isbn):
+        core = "978" + isbn[:9]
+        total = sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(core))
+        forms.append(core + str((10 - total % 10) % 10))
+    return forms
+
+
 def for_storage(raw: str, previous: str = "") -> tuple[str, bool]:
     """ISBN as entered in a form → (value to store, valid). Empty input is fine (no ISBN). A valid ISBN-10 or
     ISBN-13 is stored as ISBN-13. An unchanged existing value is kept as it is even if it is not valid (entered with

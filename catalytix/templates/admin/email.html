@@ -120,18 +120,19 @@
 <section class="card" style="margin-top: 26px">
   <div class="card-head"><h2>{{ _("Versandprotokoll") }}</h2><span class="muted">{{ _("letzte {n}", n=logs|length) }}</span></div>
   <div class="table-wrap">
-  <table>
-    <thead><tr><th>{{ _("Zeit") }}</th><th>{{ _("Art") }}</th><th>{{ _("Empfänger") }}</th><th>{{ _("Betreff") }}</th><th>{{ _("Status") }}</th></tr></thead>
+  {% set h_kind, h_to, h_subject, h_status = _("Art"), _("Empfänger"), _("Betreff"), _("Status") %}
+  <table class="cards-sm">
+    <thead><tr><th>{{ _("Zeit") }}</th><th>{{ h_kind }}</th><th>{{ h_to }}</th><th>{{ h_subject }}</th><th>{{ h_status }}</th></tr></thead>
     <tbody>
     {% set kinds = {"loan": _("Ausleihe"), "return": _("Rückgabe"), "reminder": _("Erinnerung"), "overdue": _("Mahnung"),
                     "digest": _("Übersicht"), "manual": _("Manuell"), "reservation": _("Vormerkung"), "test": _("Test"), "account": _("Konto"), "backup": _("Datensicherung")} %}
     {% for m in logs %}
     <tr>
-      <td class="nowrap"><small>{{ m.created_at|de_date }}</small></td>
-      <td><span class="badge">{{ kinds.get(m.kind, m.kind) }}</span></td>
-      <td class="mono" style="font-size: 13px">{{ m.to_addr }}</td>
-      <td>{{ m.subject }}</td>
-      <td>{% if m.status == 'sent' %}<span class="badge ok">{{ _("gesendet") }}</span>
+      <td class="nowrap cell-main"><small>{{ m.created_at|de_date }}</small></td>
+      <td data-label="{{ h_kind }}"><span class="badge">{{ kinds.get(m.kind, m.kind) }}</span></td>
+      <td class="mono" style="font-size: 13px; overflow-wrap: anywhere" data-label="{{ h_to }}">{{ m.to_addr }}</td>
+      <td data-label="{{ h_subject }}">{{ m.subject }}</td>
+      <td data-label="{{ h_status }}">{% if m.status == 'sent' %}<span class="badge ok">{{ _("gesendet") }}</span>
           {% else %}<span class="badge danger" title="{{ m.error }}">{{ _("Fehler") }}</span><br><small class="muted">{{ m.error[:120] }}</small>{% endif %}</td>
     </tr>
     {% else %}

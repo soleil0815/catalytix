@@ -13,7 +13,7 @@ from sqlalchemy import func
 
 from ..i18n import _, _n
 from ..models import Book, Location, db, manageable_books_query
-from . import form_str, get_by_id, librarian_required, parse_id
+from . import form_error, form_str, get_by_id, librarian_required, parse_id
 
 bp = Blueprint("locations", __name__)
 MAX_LEN = 200
@@ -89,6 +89,11 @@ def _move_books(old: str, new: str) -> int:
 @bp.route("/standorte")
 @librarian_required
 def index():
+    return _page()
+
+
+def _page():
+    """The locations page – also re-rendered after a rejected form (errors at the field, input kept)."""
     import difflib
     usage = _usage()
     listed = sorted(Location.query.all(), key=lambda l: _natural(l.name))
@@ -130,7 +135,8 @@ def create():
     if skipped:
         flash(_("Schon vorhanden: {names}", names=", ".join(skipped[:8])), "info")
     if not added and not skipped:
-        flash(_("Bitte mindestens einen Namen eingeben."), "error")
+        form_error("names", _("Bitte mindestens einen Namen eingeben."), form="new")
+        return _page()
     return redirect(url_for("locations.index"))
 
 
@@ -141,14 +147,18 @@ def rename(loc_id):
     if loc is None:
         return redirect(url_for("locations.index"))
     new = re.sub(r"\s+", " ", form_str("name", MAX_LEN)).strip()
+    error = None
     if not new:
-        flash(_("Der Name darf nicht leer sein."), "error")
+        error = _("Der Name darf nicht leer sein.")
     elif new.lower() != loc.name.lower() and canonical(new) is not None:
-        flash(_("„{new}“ gibt es schon. Zum Zusammenlegen „{old}“ löschen, nachdem die Bücher umgezogen sind.",
-                new=new, old=loc.name), "error")
+        error = _("„{new}“ gibt es schon. Zum Zusammenlegen „{old}“ löschen, nachdem die Bücher umgezogen sind.",
+                  new=new, old=loc.name)
     elif not _can_change_all(loc.name):
-        flash(_("„{name}“ wird auch von Büchern anderer Gruppen genutzt – Umbenennen nur durch Administratoren "
-                "oder Verwalter ohne Gruppe.", name=loc.name), "error")
+        error = _("„{name}“ wird auch von Büchern anderer Gruppen genutzt – Umbenennen nur durch Administratoren "
+                  "oder Verwalter ohne Gruppe.", name=loc.name)
+    if error:
+        form_error(f"loc-{loc.id}-name", error, form=f"loc-{loc.id}")
+        return _page()
     else:
         old = loc.name
         n = _move_books(old, new)

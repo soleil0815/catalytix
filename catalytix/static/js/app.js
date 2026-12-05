@@ -105,6 +105,10 @@
     if (el) el.scrollIntoView({ block: scrollTarget.dataset.scrollBlock || "start" });
   }
 
+  // Form rejected: put the cursor into the first field with an error (message below it, see form_error)
+  const invalid = $("[aria-invalid=true]");
+  if (invalid) { invalid.focus({ preventScroll: true }); invalid.scrollIntoView({ block: "center" }); }
+
   $$(".flash").forEach((el) => {
     if (el.classList.contains("error")) return;   // errors stay until they are closed
     const ms = 6000;

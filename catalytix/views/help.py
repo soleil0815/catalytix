@@ -108,8 +108,10 @@ def facts() -> dict:
     from .. import backup, twofa
     from ..i18n import LANGUAGES
     from ..models import User
+    from .loans import UNDO_MINUTES
     return {
         "loan_days": get_int("loan_days", 28),
+        "undo_minutes": UNDO_MINUTES,
         "extension_days": get_int("extension_days", 14),
         "max_extensions": get_int("max_extensions", 2),
         "max_loans": get_int("max_loans", 0),

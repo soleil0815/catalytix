@@ -13,8 +13,9 @@
     <form method="post" action="{{ url_for('locations.create') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field"><label for="f-names">{{ _("Namen – einer pro Zeile") }}</label>
-        <textarea id="f-names" name="names" rows="5" placeholder="{{ _("Regal A1&#10;Regal A2&#10;Lehrerzimmer&#10;Werkstatt, Schrank 3") }}" required></textarea>
-        <div class="hint">{{ _("Mehrere auf einmal möglich. Groß-/Kleinschreibung wird beim Erfassen angeglichen.") }}</div></div>
+        <textarea id="f-names" name="names" rows="5" placeholder="{{ _("Regal A1&#10;Regal A2&#10;Lehrerzimmer&#10;Werkstatt, Schrank 3") }}" required{{ field_attrs('names', 'h-names') }}>{{ field_value('names', '', form='new') }}</textarea>
+        {{ field_error('names') }}
+        <div class="hint" id="h-names">{{ _("Mehrere auf einmal möglich. Groß-/Kleinschreibung wird beim Erfassen angeglichen.") }}</div></div>
       <button class="btn primary">{{ icon("check") }} {{ _("Anlegen") }}</button>
     </form>
   </section>
@@ -37,9 +38,11 @@
     <span class="avatar" style="width:30px;height:30px">{{ icon("pin") }}</span>
     <form method="post" action="{{ url_for('locations.rename', loc_id=loc.id) }}" class="grow" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-width: 260px">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="text" name="name" value="{{ loc.name }}" maxlength="200" style="flex: 1 1 180px" aria-label="{{ _("Name") }}">
-      <input type="text" name="note" value="{{ loc.note or '' }}" maxlength="300" placeholder="{{ _("Notiz (optional)") }}" style="flex: 1 1 160px" aria-label="{{ _("Notiz") }}">
+      {% set lf = 'loc-%d' % loc.id %}
+      <input type="text" name="name" value="{{ field_value('name', loc.name, form=lf) }}" maxlength="200" style="flex: 1 1 180px" aria-label="{{ _("Name") }}"{{ field_attrs(lf + '-name') }}>
+      <input type="text" name="note" value="{{ field_value('note', loc.note, form=lf) }}" maxlength="300" placeholder="{{ _("Notiz (optional)") }}" style="flex: 1 1 160px" aria-label="{{ _("Notiz") }}">
       <button class="btn sm" title="{{ _("Speichern") }}">{{ icon("check") }}</button>
+      {% if field_error(lf + '-name') %}<div style="flex-basis: 100%">{{ field_error(lf + '-name') }}</div>{% endif %}
     </form>
     {% set n = usage.get(loc.name, 0) %}
     <a class="badge" href="{{ url_for('books.index', standort=loc.name) }}" title="{{ _("Bücher an diesem Standort") }}">{{ _n("{n} Buch", "{n} Bücher", n) }}</a>

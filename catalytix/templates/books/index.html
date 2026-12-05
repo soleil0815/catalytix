@@ -66,19 +66,20 @@
     {% endfor %}
   </div>
   <div class="card table-wrap view-list hide">
-    <table>
-      <thead><tr><th>{{ _("Titel") }}</th><th>ISBN</th><th>{{ _("Gruppe") }}</th><th>{{ _("Standort") }}</th><th>{{ _("Status") }}</th>{% if current_user.is_librarian %}<th><span class="sr-only">{{ _("Aktionen") }}</span></th>{% endif %}</tr></thead>
+    {% set h_group, h_place, h_status = _("Gruppe"), _("Standort"), _("Status") %}
+    <table class="cards-sm">
+      <thead><tr><th>{{ _("Titel") }}</th><th>ISBN</th><th>{{ h_group }}</th><th>{{ h_place }}</th><th>{{ h_status }}</th>{% if current_user.is_librarian %}<th><span class="sr-only">{{ _("Aktionen") }}</span></th>{% endif %}</tr></thead>
       <tbody>
       {% for book in books %}
         <tr>
-          <td><a class="cell-book" href="{{ url_for('books.detail', book_id=book.id) }}" style="color: inherit">
+          <td class="cell-main"><a class="cell-book" href="{{ url_for('books.detail', book_id=book.id) }}" style="color: inherit">
             <span class="mini-cover">{{ cover(book) }}</span>
             <span><b>{{ book.title }}</b><small>{{ book.authors }}</small></span></a></td>
-          <td class="mono nowrap">{{ book.isbn or "–" }}</td>
-          <td>{{ group_badge(book.group) }}</td>
-          <td>{{ book.location or "–" }}{% if book.signature %} <small>· {{ book.signature }}</small>{% endif %}</td>
-          <td>{{ avail_badge(book, current_user) }}</td>
-          {% if current_user.is_librarian %}<td class="nowrap">{{ lend_link(book) }}</td>{% endif %}
+          <td class="mono nowrap" data-label="ISBN">{{ book.isbn or "–" }}</td>
+          <td data-label="{{ h_group }}">{{ group_badge(book.group) }}</td>
+          <td data-label="{{ h_place }}">{{ book.location or "–" }}{% if book.signature %} <small>· {{ book.signature }}</small>{% endif %}</td>
+          <td data-label="{{ h_status }}">{{ avail_badge(book, current_user) }}</td>
+          {% if current_user.is_librarian %}<td class="nowrap card-actions">{{ lend_link(book) }}</td>{% endif %}
         </tr>
       {% endfor %}
       </tbody>

@@ -20,25 +20,31 @@
       {% endif %}
       <div class="form-grid">
         <div class="field span-3"><label for="f-username">{{ _("Benutzername") }}</label>
-          <input id="f-username" type="text" name="username" value="{{ user.username or '' }}" required {{ "readonly" if ldap_user }}></div>
-        <div class="field span-3"><label for="f-display-name">{{ _("Anzeigename") }}</label><input id="f-display-name" type="text" name="display_name" value="{{ user.display_name or '' }}"></div>
-        <div class="field span-6"><label for="f-email">{{ _("E-Mail") }}</label><input id="f-email" type="email" name="email" value="{{ user.email or '' }}"></div>
+          <input id="f-username" type="text" name="username" value="{{ user.username if ldap_user else field_value('username', user.username) }}" required {{ "readonly" if ldap_user }}{{ field_attrs('username') }}>
+          {{ field_error('username') }}</div>
+        <div class="field span-3"><label for="f-display-name">{{ _("Anzeigename") }}</label><input id="f-display-name" type="text" name="display_name" value="{{ field_value('display_name', user.display_name) }}"></div>
+        <div class="field span-6"><label for="f-email">{{ _("E-Mail") }}</label><input id="f-email" type="email" name="email" value="{{ field_value('email', user.email) }}"{{ field_attrs('email') }}>
+          {{ field_error('email') }}</div>
         <div class="field span-3"><label for="f-role">{{ _("Rolle") }}</label>
-          <select id="f-role" name="role" {{ "disabled" if ldap_user }}>
-            {% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if user.role == k }}>{{ v }}</option>{% endfor %}
+          {% set role_now = user.role if ldap_user else field_value('role', user.role) %}
+          <select id="f-role" name="role" {{ "disabled" if ldap_user }}{{ field_attrs('role', 'h-role') }}>
+            {% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if role_now == k }}>{{ v }}</option>{% endfor %}
           </select>
-          <div class="hint">{{ _("Leser: ausleihen · Verwalter: Bestand &amp; Ausleihe ihrer Gruppen · Administrator: alles") }}</div></div>
+          {{ field_error('role') }}
+          <div class="hint" id="h-role">{{ _("Leser: ausleihen · Verwalter: Bestand &amp; Ausleihe ihrer Gruppen · Administrator: alles") }}</div></div>
         {% if not ldap_user %}
         <div class="field span-3"><label for="f-password">{{ _("Passwort <small>(mind. 10 Zeichen)</small>") if is_new else _("Neues Passwort") }}</label>
           <input id="f-password" type="password" name="password" minlength="10" autocomplete="new-password" {{ "required" if is_new }}
-                 placeholder="{{ '' if is_new else _('leer lassen = unverändert') }}"></div>
+                 placeholder="{{ '' if is_new else _('leer lassen = unverändert') }}"{{ field_attrs('password') }}>
+          {{ field_error('password') }}</div>
         {% endif %}
       </div>
-      <label class="check"><input type="checkbox" name="email_notifications" value="1" {{ "checked" if user.email_notifications is none or user.email_notifications }}>
+      <label class="check"><input type="checkbox" name="email_notifications" value="1" {{ "checked" if field_checked('email_notifications', user.email_notifications is none or user.email_notifications) }}>
         <span>{{ _("E-Mail-Benachrichtigungen") }}<small class="muted">{{ _("Bestätigungen, Erinnerungen und Mahnungen an die hinterlegte Adresse.") }}</small></span></label>
       {% if user.ldap_gone_at %}<div class="notice" style="margin-bottom: 10px">{{ _("Vom AD-Abgleich am {date} gesperrt: im AD deaktiviert, gelöscht oder nicht mehr berechtigt. Taucht die Person wieder auf, wird das Konto automatisch freigegeben. Ausleihen bleiben erhalten. Speichern mit ausgeschaltetem „Konto aktiv“ macht die Sperre dauerhaft.", date=user.ldap_gone_at|datetime) }}</div>{% endif %}
-      <label class="check"><input type="checkbox" name="active" value="1" {{ "checked" if user.active }}>
+      <label class="check"><input type="checkbox" name="active" value="1" {{ "checked" if field_checked('active', user.active) }}{{ field_attrs('active') }}>
         <span>{{ _("Konto aktiv") }}<small class="muted">{{ _("Gesperrte Konten können sich nicht anmelden und nichts ausleihen.") }}</small></span></label>
+      {{ field_error('active') }}
     </section>
 
     <section class="card card-pad">
@@ -46,7 +52,7 @@
       <p class="muted" style="font-size: 13.5px">{{ _("Bestimmt, welche Bücher ausgeliehen (Leser) bzw. verwaltet (Verwalter) werden dürfen. Verwalter ohne Gruppe verwalten den gesamten Bestand.") }}</p>
       <div class="chips">
         {% for g in groups %}
-        <label class="chip"><input type="checkbox" name="groups" value="{{ g.id }}" {{ "checked" if (g.id in sel_groups if sel_groups else g in user.groups) }}>
+        <label class="chip"><input type="checkbox" name="groups" value="{{ g.id }}" {{ "checked" if (g.id in sel_groups if sel_groups is not none else g in user.groups) }}>
           <span class="dot" style="background: {{ g.color }}"></span>{{ g.name }}{% if g.ldap_dn %} <small class="muted">AD</small>{% endif %}</label>
         {% else %}
         <p class="muted">{{ _("Noch keine Gruppen.") }} <a href="{{ url_for('admin.group_new') }}">{{ _("Gruppe anlegen →") }}</a></p>
@@ -54,7 +60,7 @@
       </div>
       {% if user.id and user.role == "librarian" and user.group_bound and not user.groups %}
       <div class="notice warn" style="margin-top: 12px">{{ _("Dieses Konto hat keine Gruppe mehr und verwaltet deshalb nur allgemeine Bücher.") }}</div>
-      <label class="check" style="margin-top: 10px"><input type="checkbox" name="manage_all" value="1">
+      <label class="check" style="margin-top: 10px"><input type="checkbox" name="manage_all" value="1" {{ "checked" if field_checked('manage_all', false) }}>
         <span>{{ _("Ohne Gruppe den gesamten Bestand verwalten") }}<small class="muted">{{ _("Nur ankreuzen, wenn diese Person alle Bücher aller Gruppen verwalten soll.") }}</small></span></label>
       {% endif %}
       {% if ldap_user %}<p class="muted" style="font-size: 12.5px; margin-top: 12px">{{ _("Gruppen mit AD-Zuordnung werden beim nächsten Login automatisch abgeglichen.") }}</p>{% endif %}

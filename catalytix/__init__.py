@@ -401,6 +401,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     from .views.help import bp as help_bp, help_url
     app.register_blueprint(help_bp)
     app.jinja_env.globals["help_url_for"] = help_url
+    from .views import register_form_helpers
+    register_form_helpers(app)
 
     # ---- Startup steps under an exclusive lock (several gunicorn workers start at the same time) ----
     with _startup_lock(instance), app.app_context():

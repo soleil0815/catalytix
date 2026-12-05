@@ -42,21 +42,22 @@
   <button class="btn">{{ icon("search") }} {{ _("Suchen") }}</button>
 </form>
 
+{% set h_user, h_lent, h_status = _("Benutzer"), _("Ausgeliehen"), _("Status") %}
 <div class="card table-wrap">
-  <table>
-    <thead><tr><th>{{ _("Buch") }}</th>{% if scope == 'alle' %}<th>{{ _("Benutzer") }}</th>{% endif %}<th>{{ _("Ausgeliehen") }}</th><th>{{ _("Status") }}</th><th></th></tr></thead>
+  <table class="cards-sm">
+    <thead><tr><th>{{ _("Buch") }}</th>{% if scope == 'alle' %}<th>{{ h_user }}</th>{% endif %}<th>{{ h_lent }}</th><th>{{ h_status }}</th><th><span class="sr-only">{{ _("Aktionen") }}</span></th></tr></thead>
     <tbody>
     {% for loan in loans %}
       <tr>
-        <td><a class="cell-book" href="{{ url_for('books.detail', book_id=loan.book.id) }}" style="color: inherit">
+        <td class="cell-main"><a class="cell-book" href="{{ url_for('books.detail', book_id=loan.book.id) }}" style="color: inherit">
           <span class="mini-cover">{{ cover(loan.book) }}</span>
           <span><b>{{ loan.book.title }}</b><small>{{ loan.book.authors }}</small></span></a></td>
         {% if scope == 'alle' %}
-        <td><div class="cell-user"><span class="avatar" style="width:30px;height:30px;font-size:11px">{{ loan.user.initials }}</span>
+        <td data-label="{{ h_user }}"><div class="cell-user"><span class="avatar" style="width:30px;height:30px;font-size:11px">{{ loan.user.initials }}</span>
           <div><b>{{ loan.user.name }}</b><br><small>{{ loan.user.username }}</small></div></div></td>
         {% endif %}
-        <td class="nowrap">{{ loan.loaned_at|de_day }}{% if loan.extensions %}<br><small>{{ _("{n}× verlängert", n=loan.extensions) }}</small>{% endif %}</td>
-        <td>{{ due_badge(loan) }}</td>
+        <td class="nowrap" data-label="{{ h_lent }}">{{ loan.loaned_at|de_day }}{% if loan.extensions %}<br><small>{{ _("{n}× verlängert", n=loan.extensions) }}</small>{% endif %}</td>
+        <td data-label="{{ h_status }}">{{ due_badge(loan) }}</td>
         <td class="actions-cell">
           {% if loan.is_active %}
             {% set manager = current_user.can_manage(loan.book) %}

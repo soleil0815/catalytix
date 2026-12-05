@@ -9,14 +9,15 @@
   <div class="split">
     <section class="card card-pad">
       <div class="form-grid">
-        <div class="field span-5"><label for="f-name">{{ _("Name") }}</label><input id="f-name" type="text" name="name" value="{{ group.name or '' }}" required></div>
-        <div class="field span-1"><label for="f-color">{{ _("Farbe") }}</label><input id="f-color" class="swatch-input" type="color" name="color" value="{{ group.color or '#2f6f62' }}"></div>
-        <div class="field span-6"><label for="f-description">{{ _("Beschreibung") }}</label><input id="f-description" type="text" name="description" value="{{ group.description or '' }}"></div>
+        <div class="field span-5"><label for="f-name">{{ _("Name") }}</label><input id="f-name" type="text" name="name" value="{{ field_value('name', group.name) }}" required{{ field_attrs('name') }}>
+          {{ field_error('name') }}</div>
+        <div class="field span-1"><label for="f-color">{{ _("Farbe") }}</label><input id="f-color" class="swatch-input" type="color" name="color" value="{{ field_value('color', group.color or '#2f6f62') }}"></div>
+        <div class="field span-6"><label for="f-description">{{ _("Beschreibung") }}</label><input id="f-description" type="text" name="description" value="{{ field_value('description', group.description) }}"></div>
         <div class="field span-6"><label for="f-ldap-dn">{{ _("AD-Gruppe (optional)") }}</label>
-          <input id="f-ldap-dn" class="mono" type="text" name="ldap_dn" value="{{ group.ldap_dn or '' }}" placeholder="{{ _('Klasse7a  oder  CN=Klasse7a,OU=Gruppen,DC=schule,DC=local') }}">
+          <input id="f-ldap-dn" class="mono" type="text" name="ldap_dn" value="{{ field_value('ldap_dn', group.ldap_dn) }}" placeholder="{{ _('Klasse7a  oder  CN=Klasse7a,OU=Gruppen,DC=schule,DC=local') }}">
           <div class="hint">{{ _("Name oder DN einer AD-Gruppe. Deren Mitglieder werden bei der Anmeldung automatisch dieser Bibliotheksgruppe zugeordnet (und bei Austritt wieder entfernt).") }}</div></div>
         <div class="field span-6">
-          <label class="check"><input type="checkbox" name="not_lendable" value="1" {{ "checked" if group.lendable is false }}>
+          <label class="check"><input type="checkbox" name="not_lendable" value="1" {{ "checked" if field_checked('not_lendable', group.lendable is false) }}>
             <span>{{ _("Präsenzbestand – Bücher dieser Gruppe werden nicht verliehen") }}</span></label>
           <div class="hint">{{ _("Die Bücher erscheinen weiter im Katalog, werden an der Ausleihtheke aber nicht angeboten und können weder ausgeliehen noch vorgemerkt werden. Bestehende Ausleihen lassen sich normal zurückgeben.") }}</div></div>
       </div>
@@ -26,7 +27,7 @@
       <input type="search" placeholder="{{ _('Filtern …') }}" aria-label="{{ _('Filtern …') }}" data-filter-list="#members" style="margin-bottom: 12px">
       <div id="members" style="max-height: 420px; overflow-y: auto">
         {% for u in users %}
-        <label class="check" data-filter-item><input type="checkbox" name="members" value="{{ u.id }}" {{ "checked" if u in group.users }}>
+        <label class="check" data-filter-item><input type="checkbox" name="members" value="{{ u.id }}" {{ "checked" if field_checked('members', u in group.users, value=u.id|string) }}>
           <span>{{ u.name }} <small class="muted">{{ u.username }}{% if u.auth_source == "ldap" %} · AD{% endif %}</small></span>
           <span style="margin-left:auto">{{ role_badge(u) }}</span></label>
         {% endfor %}

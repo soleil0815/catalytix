@@ -14,7 +14,7 @@ from ..isbn import SOURCES
 from ..ldap_auth import Directory, LDAPError, group_cn, parse_rules
 from ..models import (MIN_PASSWORD_LENGTH, DEFAULT_SETTINGS, ROLE_ADMIN, ROLES, Book, Group, Loan, User, db, get_bool, get_setting,
                       set_setting)
-from . import admin_required, form_bool, form_int, form_str, safe_next
+from . import admin_required, form_bool, form_error, form_int, form_str, safe_next
 from ..logmark import personal
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -122,34 +122,36 @@ def users():
                            active_counts=active_counts, locked=locked)
 
 
-def _save_user(user: User, is_new: bool):
+def _save_user(user: User, is_new: bool) -> tuple[str, str] | None:
+    """Apply the form to the account. Returns (field, error message) – then nothing may be saved."""
     username = form_str("username", 120)
     if not username:
-        return _("Benutzername fehlt.")
+        return "username", _("Benutzername fehlt.")
     clash = User.query.filter(func.lower(User.username) == username.lower(), User.id != (user.id or 0)).first()
     if clash:
-        return _("Dieser Benutzername ist bereits vergeben.")
+        return "username", _("Dieser Benutzername ist bereits vergeben.")
     local = is_new or user.auth_source == "local"
     role = request.form.get("role", "reader") if local else user.role  # AD role comes from the rules
     if role not in ROLES:
-        return _("Unbekannte Rolle.")
+        return "role", _("Unbekannte Rolle.")
     active = form_bool("active")
+    which = "role" if role != ROLE_ADMIN else "active"
     if user.id == current_user.id and (role != ROLE_ADMIN or not active):
-        return _("Sie können sich selbst die Administratorrechte nicht entziehen.")
+        return which, _("Sie können sich selbst die Administratorrechte nicht entziehen.")
     if user.role == ROLE_ADMIN and (role != ROLE_ADMIN or not active) and _admin_count(user.id) == 0:
-        return _("Es muss mindestens ein aktiver Administrator bestehen bleiben.")
+        return which, _("Es muss mindestens ein aktiver Administrator bestehen bleiben.")
     password = request.form.get("password") or ""
     if user.auth_source == "local" or is_new:
         if is_new and len(password) < MIN_PASSWORD_LENGTH:
-            return _("Bitte ein Passwort mit mindestens {n} Zeichen vergeben.", n=MIN_PASSWORD_LENGTH)
+            return "password", _("Bitte ein Passwort mit mindestens {n} Zeichen vergeben.", n=MIN_PASSWORD_LENGTH)
         if password and len(password) < MIN_PASSWORD_LENGTH:
-            return _("Das Passwort muss mindestens {n} Zeichen haben.", n=MIN_PASSWORD_LENGTH)
-    if is_new or user.auth_source == "local":
-        user.username = username
+            return "password", _("Das Passwort muss mindestens {n} Zeichen haben.", n=MIN_PASSWORD_LENGTH)
     from ..mailer import valid_email
     email = form_str("email", 200)
     if email and not valid_email(email):
-        return _("Bitte eine gültige E-Mail-Adresse eingeben (nur eine Adresse).")
+        return "email", _("Bitte eine gültige E-Mail-Adresse eingeben (nur eine Adresse).")
+    if is_new or user.auth_source == "local":
+        user.username = username
     user.display_name = form_str("display_name", 200)
     user.email = email
     if user.auth_source == "local" or is_new:
@@ -188,14 +190,8 @@ def user_new():
     if request.method == "POST":
         err = _save_user(user, True)
         if err:
-            flash(err, "error")
-            # keep what was typed (the account is not created): fields, role and groups
-            user.username = form_str("username", 120)
-            user.display_name = form_str("display_name", 200)
-            user.email = form_str("email", 200)
-            user.role = request.form.get("role") if request.form.get("role") in ROLES else "reader"
-            user.active = form_bool("active")
-            user.email_notifications = form_bool("email_notifications")
+            form_error(*err)
+            # the template shows what was typed (field_value); the account is not created
             sel_groups = set(_ids(request.form.getlist("groups")))
         else:
             db.session.add(user)
@@ -210,11 +206,13 @@ def user_new():
 @admin_required
 def user_edit(user_id):
     user = db.session.get(User, user_id) or abort(404)
+    sel_groups = None
     if request.method == "POST":
         err = _save_user(user, False)
         if err:
-            flash(err, "error")
-            db.session.rollback()
+            db.session.rollback()              # nothing is saved – the form shows what was typed
+            form_error(*err)
+            sel_groups = set(_ids(request.form.getlist("groups")))
         else:
             db.session.commit()
             if request.form.get("password") and user.auth_source == "local":
@@ -227,7 +225,8 @@ def user_edit(user_id):
             return redirect(url_for("admin.users"))
     from .. import lockout, twofa
     return render_template("admin/user_form.html", user=user, groups=Group.query.order_by(Group.name).all(),
-                           is_new=False, locked=lockout.norm(user.username) in lockout.locked_usernames(),
+                           is_new=False, sel_groups=sel_groups,
+                           locked=lockout.norm(user.username) in lockout.locked_usernames(),
                            totp_broken=twofa.totp_unreadable(user), required=twofa.required_for(user))
 
 
@@ -438,14 +437,15 @@ def groups():
                            general_books=book_counts.get(None, 0))
 
 
-def _save_group(group: Group):
+def _save_group(group: Group) -> tuple[str, str] | None:
+    """Apply the form to the group. Returns (field, error message) – then nothing may be saved."""
     name = form_str("name", 120)
     if not name:
-        return _("Name fehlt.")
+        return "name", _("Name fehlt.")
     # Compare in Python: SQLite lower() does not handle umlauts ("Ärzte" / "ärzte")
     clash = any(g.name.casefold() == name.casefold() for g in Group.query.filter(Group.id != (group.id or 0)))
     if clash:
-        return _("Eine Gruppe mit diesem Namen existiert bereits.")
+        return "name", _("Eine Gruppe mit diesem Namen existiert bereits.")
     group.name = name
     group.description = form_str("description", 500)
     group.ldap_dn = form_str("ldap_dn", 500)
@@ -471,13 +471,7 @@ def group_new():
     if request.method == "POST":
         err = _save_group(group)
         if err:
-            flash(err, "error")
-            # keep what was typed (the group is not created)
-            from ..branding import clean_hex
-            group.name = form_str("name", 120)
-            group.description = form_str("description", 500)
-            group.ldap_dn = form_str("ldap_dn", 500)
-            group.color = clean_hex(form_str("color", 16)) or "#2f6f62"
+            form_error(*err)              # the template shows what was typed; the group is not created
         else:
             db.session.add(group)
             db.session.commit()
@@ -494,8 +488,8 @@ def group_edit(group_id):
     if request.method == "POST":
         err = _save_group(group)
         if err:
-            flash(err, "error")
-            db.session.rollback()
+            db.session.rollback()         # nothing is saved – the form shows what was typed
+            form_error(*err)
         else:
             db.session.commit()
             from .. import reservations

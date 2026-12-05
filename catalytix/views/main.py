@@ -13,7 +13,7 @@ from .. import lockout, news
 from ..i18n import _, get_locale
 from ..models import (MIN_PASSWORD_LENGTH, ROLE_ADMIN, Book, Group, Loan, User, db, get_bool, get_setting,
                       manageable_books_query, set_setting, visible_books_query)
-from . import form_str, safe_next
+from . import form_error, form_failed, form_str, safe_next
 from ..logmark import personal
 
 bp = Blueprint("main", __name__)
@@ -360,32 +360,35 @@ def profile():
             abort(400)
         name = form_str("display_name", 200)
         if not name:
-            flash(_("Bitte einen Namen angeben."), "error")
+            form_error("display_name", _("Bitte einen Namen angeben."), form="data")
+        else:
+            current_user.display_name = name
+            if _apply_email(form_str("email", 200), form="data"):
+                db.session.commit()
+                flash(_("Ihre Daten wurden gespeichert."), "success")
+        if not form_failed("data"):
             return redirect(url_for("main.profile"))
-        current_user.display_name = name
-        if _apply_email(form_str("email", 200)):
-            db.session.commit()
-            flash(_("Ihre Daten wurden gespeichert."), "success")
-        return redirect(url_for("main.profile"))
+        # rejected: show the page again with the error at the field and what was typed
     if action == "notify":
         current_user.email_notifications = bool(request.form.get("email_notifications"))
         if current_user.auth_source == "local" and "email" in request.form:
-            if not _apply_email(form_str("email", 200)):
+            if not _apply_email(form_str("email", 200), form="notify"):
                 return redirect(url_for("main.profile"))
         db.session.commit()
         flash(_("Benachrichtigungen gespeichert."), "success")
         return redirect(url_for("main.profile"))
-    if request.method == "POST":
+    if request.method == "POST" and action != "data":
         if current_user.auth_source != "local":
             abort(400)
         current = request.form.get("current") or ""
         new = request.form.get("new") or ""
         if not current_user.check_password(current):
-            flash(_("Das aktuelle Passwort ist falsch."), "error")
+            form_error("current", _("Das aktuelle Passwort ist falsch."), form="password")
         elif len(new) < MIN_PASSWORD_LENGTH:
-            flash(_("Das neue Passwort muss mindestens {n} Zeichen haben.", n=MIN_PASSWORD_LENGTH), "error")
+            form_error("new", _("Das neue Passwort muss mindestens {n} Zeichen haben.", n=MIN_PASSWORD_LENGTH),
+                       form="password")
         elif new != request.form.get("new2"):
-            flash(_("Die neuen Passwörter stimmen nicht überein."), "error")
+            form_error("new2", _("Die neuen Passwörter stimmen nicht überein."), form="password")
         else:
             current_user.set_password(new)   # signs out all other devices …
             db.session.commit()
@@ -404,27 +407,28 @@ def profile():
                            max_ext=int(get_setting("max_extensions") or 0))
 
 
-def _apply_email(mail: str) -> bool:
+def _apply_email(mail: str, form: str = "data") -> bool:
     """Apply a new email address for a local account – with the same rules as for registration.
 
-    False: not applied (error reported or confirmation link sent) – the caller only redirects."""
+    False: not applied – either rejected (form_error at the field "email", nothing saved) or a confirmation
+    link was sent (the other changes are saved)."""
     from ..mailer import valid_email
     if mail and not valid_email(mail):
         db.session.rollback()
-        flash(_("Bitte eine gültige E-Mail-Adresse eingeben."), "error")
+        form_error("email", _("Bitte eine gültige E-Mail-Adresse eingeben."), form=form)
         return False
     changed = bool(mail) and mail.lower() != (current_user.email or "").lower()
     if changed and User.query.filter(func.lower(User.email) == mail.lower(),
                                      User.id != current_user.id).first() is not None:
         db.session.rollback()
-        flash(_("Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet."), "error")
+        form_error("email", _("Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet."), form=form)
         return False
     if current_user.self_registered and changed:
         from .register import _allowed_domain, needs_verification, send_email_change
         if not _allowed_domain(mail):
             # same rule as for registration
             db.session.rollback()
-            flash(_("Diese E-Mail-Adresse ist für Ihr Konto nicht erlaubt."), "error")
+            form_error("email", _("Diese E-Mail-Adresse ist für Ihr Konto nicht erlaubt."), form=form)
             return False
         if needs_verification():
             # as with registration: only after confirmation via the new address (other changes apply immediately)

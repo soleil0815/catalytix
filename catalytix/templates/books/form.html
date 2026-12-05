@@ -14,7 +14,7 @@
   <section class="card card-pad" style="margin-bottom: 18px">
     <label for="isbn">ISBN</label>
     <div class="input-group">
-      <input class="isbn-input" type="text" id="isbn" name="isbn" value="{{ book.isbn }}" inputmode="numeric"
+      <input class="isbn-input" type="text" id="isbn" name="isbn" value="{{ field_value('isbn', book.isbn) }}" inputmode="numeric"
              placeholder="978-3-…" autocomplete="off" {{ "autofocus" if is_new }} data-isbn-input>
       <button type="button" class="btn" data-scanner-open data-scanner-target="#isbn" title="{{ _("Mit Kamera scannen") }}">{{ icon("camera") }} <span>{{ _("Kamera") }}</span></button>
       <button type="button" class="btn primary" data-isbn-lookup>{{ icon("search") }} {{ _("Daten abrufen") }}</button>
@@ -27,17 +27,18 @@
   <div class="split">
     <section class="card card-pad">
       <div class="form-grid">
-        <div class="field span-6"><label for="f-title">{{ _("Titel *") }}</label><input id="f-title" type="text" name="title" value="{{ book.title or '' }}" required maxlength="500"></div>
-        <div class="field span-6"><label for="f-subtitle">{{ _("Untertitel") }}</label><input id="f-subtitle" type="text" name="subtitle" value="{{ book.subtitle or '' }}" maxlength="500"></div>
-        <div class="field span-4"><label for="f-authors">{{ _("Autor(en)") }}</label><input id="f-authors" type="text" name="authors" value="{{ book.authors or '' }}" placeholder="{{ _("Vorname Nachname, …") }}"></div>
-        <div class="field span-2"><label for="f-language">{{ _("Sprache") }}</label><input id="f-language" type="text" name="language" value="{{ book.language or '' }}" placeholder="ger"></div>
-        <div class="field span-3"><label for="f-publisher">{{ _("Verlag") }}</label><input id="f-publisher" type="text" name="publisher" value="{{ book.publisher or '' }}"></div>
-        <div class="field span-1"><label for="f-published">{{ _("Jahr") }}</label><input id="f-published" type="text" name="published" value="{{ book.published or '' }}"></div>
-        <div class="field span-1"><label for="f-pages">{{ _("Seiten") }}</label><input id="f-pages" type="number" name="pages" value="{{ book.pages or '' }}" min="1"></div>
-        <div class="field span-1"><label for="f-edition">{{ _("Auflage") }}</label><input id="f-edition" type="text" name="edition" value="{{ book.edition or '' }}"></div>
-        <div class="field span-3"><label for="f-category">{{ _("Kategorie") }}</label><input id="f-category" type="text" name="category" value="{{ book.category or '' }}"></div>
-        <div class="field span-3"><label for="f-tags">{{ _("Schlagwörter") }}</label><input id="f-tags" type="text" name="tags" value="{{ book.tags or '' }}" placeholder="{{ _("kommagetrennt") }}"></div>
-        <div class="field span-6"><label for="f-description">{{ _("Beschreibung") }}</label><textarea id="f-description" name="description">{{ book.description or '' }}</textarea></div>
+        <div class="field span-6"><label for="f-title">{{ _("Titel *") }}</label><input id="f-title" type="text" name="title" value="{{ field_value('title', book.title) }}" required maxlength="500"{{ field_attrs('title') }}>
+          {{ field_error('title') }}</div>
+        <div class="field span-6"><label for="f-subtitle">{{ _("Untertitel") }}</label><input id="f-subtitle" type="text" name="subtitle" value="{{ field_value('subtitle', book.subtitle) }}" maxlength="500"></div>
+        <div class="field span-4"><label for="f-authors">{{ _("Autor(en)") }}</label><input id="f-authors" type="text" name="authors" value="{{ field_value('authors', book.authors) }}" placeholder="{{ _("Vorname Nachname, …") }}"></div>
+        <div class="field span-2"><label for="f-language">{{ _("Sprache") }}</label><input id="f-language" type="text" name="language" value="{{ field_value('language', book.language) }}" placeholder="ger"></div>
+        <div class="field span-3"><label for="f-publisher">{{ _("Verlag") }}</label><input id="f-publisher" type="text" name="publisher" value="{{ field_value('publisher', book.publisher) }}"></div>
+        <div class="field span-1"><label for="f-published">{{ _("Jahr") }}</label><input id="f-published" type="text" name="published" value="{{ field_value('published', book.published) }}"></div>
+        <div class="field span-1"><label for="f-pages">{{ _("Seiten") }}</label><input id="f-pages" type="number" name="pages" value="{{ field_value('pages', book.pages) }}" min="1"></div>
+        <div class="field span-1"><label for="f-edition">{{ _("Auflage") }}</label><input id="f-edition" type="text" name="edition" value="{{ field_value('edition', book.edition) }}"></div>
+        <div class="field span-3"><label for="f-category">{{ _("Kategorie") }}</label><input id="f-category" type="text" name="category" value="{{ field_value('category', book.category) }}"></div>
+        <div class="field span-3"><label for="f-tags">{{ _("Schlagwörter") }}</label><input id="f-tags" type="text" name="tags" value="{{ field_value('tags', book.tags) }}" placeholder="{{ _("kommagetrennt") }}"></div>
+        <div class="field span-6"><label for="f-description">{{ _("Beschreibung") }}</label><textarea id="f-description" name="description">{{ field_value('description', book.description) }}</textarea></div>
       </div>
     </section>
 
@@ -47,24 +48,27 @@
         <div class="field"><label for="f-group-id">{{ _("Gruppe") }}</label>
           <select id="f-group-id" name="group_id">
             <option value="">{{ _("Allgemein – für alle ausleihbar") }}</option>
-            {% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if book.group_id == g.id }}>{{ g.name }}</option>{% endfor %}
+            {% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if field_value('group_id', book.group_id|string if book.group_id else '') == g.id|string }}>{{ g.name }}</option>{% endfor %}
           </select>
           <div class="hint">{{ _("Bücher einer Gruppe können nur deren Mitglieder ausleihen.") }}</div></div>
         <div class="form-grid">
-          <div class="field span-3"><label for="f-copies">{{ _("Exemplare") }}</label><input id="f-copies" type="number" name="copies" value="{{ book.copies if book.copies is not none else 1 }}" min="0"></div>
-          <div class="field span-3"><label for="f-signature">{{ _("Signatur") }}</label><input id="f-signature" type="text" name="signature" value="{{ book.signature or '' }}"></div>
+          <div class="field span-3"><label for="f-copies">{{ _("Exemplare") }}</label><input id="f-copies" type="number" name="copies" value="{{ field_value('copies', book.copies if book.copies is not none else 1) }}" min="0"></div>
+          <div class="field span-3"><label for="f-signature">{{ _("Signatur") }}</label><input id="f-signature" type="text" name="signature" value="{{ field_value('signature', book.signature) }}"></div>
         </div>
         <div class="field"><label for="f-location">{{ _("Standort") }}</label>
+          {% set loc_now = field_value('location', book.location) %}
           {% if location_names %}
-          <select id="f-location" name="location">
+          <select id="f-location" name="location"{{ field_attrs('location', 'h-location') }}>
             <option value="">{{ _("– kein Standort –") }}</option>
-            {% for n in location_names %}<option value="{{ n }}" {{ 'selected' if (book.location or '')|lower == n|lower }}>{{ n }}</option>{% endfor %}
-            {% if book.location and book.location|lower not in location_names|map('lower')|list %}
-            <option value="{{ book.location }}" selected>{{ _("{name} (nicht in der Liste)", name=book.location) }}</option>{% endif %}
+            {% for n in location_names %}<option value="{{ n }}" {{ 'selected' if loc_now|lower == n|lower }}>{{ n }}</option>{% endfor %}
+            {% if loc_now and loc_now|lower not in location_names|map('lower')|list %}
+            <option value="{{ loc_now }}" selected>{{ _("{name} (nicht in der Liste)", name=loc_now) }}</option>{% endif %}
           </select>
-          <div class="hint">{{ _('Fehlt ein Standort? <a href="{url}" target="_blank">Standorte verwalten</a>', url=url_for('locations.index')) }}</div>
+          {{ field_error('location') }}
+          <div class="hint" id="h-location">{{ _('Fehlt ein Standort? <a href="{url}" target="_blank">Standorte verwalten</a>', url=url_for('locations.index')) }}</div>
           {% else %}
-          <input id="f-location" type="text" name="location" value="{{ book.location or '' }}" placeholder="{{ _("z. B. Regal B3") }}">
+          <input id="f-location" type="text" name="location" value="{{ loc_now }}" placeholder="{{ _("z. B. Regal B3") }}"{{ field_attrs('location') }}>
+          {{ field_error('location') }}
           <div class="hint">{{ _('Tipp: Unter <a href="{url}">Standorte</a> eine feste Liste anlegen – dann wird hier ausgewählt statt getippt.', url=url_for('locations.index')) }}</div>
           {% endif %}</div>
       </section>
@@ -74,9 +78,9 @@
         <div style="display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 14px; align-items: start">
           <div data-cover-preview>{{ cover(book) }}</div>
           <div>
-            <div class="field"><label for="f-cover-url">{{ _("Bild-URL") }}</label><input id="f-cover-url" type="url" name="cover_url" value="{{ book.cover_url or '' }}" data-cover-url></div>
+            <div class="field"><label for="f-cover-url">{{ _("Bild-URL") }}</label><input id="f-cover-url" type="url" name="cover_url" value="{{ field_value('cover_url', book.cover_url) }}" data-cover-url></div>
             <div class="field"><label for="f-cover-upload">{{ _("oder Bild hochladen") }}</label><input id="f-cover-upload" type="file" name="cover_upload" accept="image/*"></div>
-            {% if not is_new and book.cover %}<label class="check"><input type="checkbox" name="remove_cover" value="1"> {{ _("Cover entfernen") }}</label>{% endif %}
+            {% if not is_new and book.cover %}<label class="check"><input type="checkbox" name="remove_cover" value="1" {{ "checked" if field_checked('remove_cover', false) }}> {{ _("Cover entfernen") }}</label>{% endif %}
           </div>
         </div>
       </section>

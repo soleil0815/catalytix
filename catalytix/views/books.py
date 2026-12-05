@@ -28,7 +28,7 @@ from ..i18n import _, _n
 from ..i18n import get_locale
 from ..models import (Book, Group, Loan, User, db, get_bool, get_int, get_setting, manageable_books_query,
                       visible_books_query)
-from . import form_int, form_str, get_by_id, is_digits, librarian_required, parse_id
+from . import form_error, form_int, form_str, get_by_id, is_digits, librarian_required, parse_id
 
 bp = Blueprint("books", __name__)
 log = logging.getLogger(__name__)
@@ -583,9 +583,9 @@ def create():
     if request.method == "POST":
         error = _fill_book(book)
         if error:
-            flash(error, "error")
+            form_error("location", error)        # the template shows what was typed
         elif not book.title:
-            flash(_("Ein Titel ist erforderlich."), "error")
+            form_error("title", _("Ein Titel ist erforderlich."))
         elif (same := _same_book(book)) is not None:
             # Same book (ISBN) already exists in the same group: add copies there instead of creating a duplicate
             added = _add_copies(same, book.copies or 0)
@@ -627,10 +627,12 @@ def edit(book_id):
     if request.method == "POST":
         old_url = book.cover_url
         error = _fill_book(book)
-        if error:
-            flash(error, "error")
-        elif not book.title:
-            flash(_("Ein Titel ist erforderlich."), "error")
+        if error or not book.title:
+            db.session.rollback()                # nothing is saved – the form shows what was typed
+            if error:
+                form_error("location", error)
+            else:
+                form_error("title", _("Ein Titel ist erforderlich."))
         else:
             _apply_cover(book, old_url)
             db.session.commit()

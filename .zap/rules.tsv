@@ -1,3 +1,8 @@
 # Known false positives for the ZAP scan (zap-scan.sh): one line per rule, TAB separated:
 # <rule id>	IGNORE	<why it is not a problem here>
 # Only the code audit adds lines here, each with a reason – never to silence a real finding.
+10055	IGNORE	CSP style-src 'unsafe-inline' (audit 2026-12): script-src stays 'self'; every value in inline styles and the theme <style> is checked on the server (hex colours, numbers, generated URLs); removing it would break about 450 style attributes and the branding theme.
+10106	IGNORE	HTTP only site (audit 2026-12): the scan talks to port 9300 directly without a reverse proxy; TLS ends at the proxy, and the program redirects to HTTPS and sends HSTS only for requests that came through a trusted proxy (proxy.py ForceHttps, tests/test_proxy.py).
+90027	IGNORE	Cookie slack (audit 2026-12): the only cookie is the signed session cookie; without it these pages only differ in language and flash messages, protected pages always check the session on the server.
+90004	IGNORE	COEP/CORP missing (audit 2026-12): CORP stays off because HTML mails load the logo from /branding cross-origin (webmail would block it) and static files are public; COEP require-corp is not needed (no cross-origin isolation) and would block the Google Books reading-sample frame.
+10027	IGNORE	Suspicious comments (audit 2026-12): comments in the public JavaScript of this open-source project only explain UI and barcode logic; no credentials, host names, hidden endpoints or vulnerability notes.

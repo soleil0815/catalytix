@@ -250,8 +250,53 @@ def version_history() -> list[dict[str, str]]:
 
 
 # ================================================================ anonymization
+# Marker for a placeholder whose real value was forgotten (prune_aliases) – never a valid name or address
+FORGOTTEN = " forgotten:"    # real values are stripped, so none starts with a space
+
+
 def _norm(value: str) -> str:
     return value.strip().lower()
+
+
+def prune_aliases(gone: Iterable[tuple[str, str, str]] = ()) -> int:
+    """Forget the real value behind placeholders of people who no longer exist: the placeholder table must not keep
+    real names and addresses longer than the data itself. The placeholder itself stays reserved, so it never points
+    to a different person later.
+
+    Usernames are compared with all accounts and cached AD people. Addresses and AD names (CN) are only forgotten for
+    the people in `gone` (username, e-mail, DN) – addresses learned from other text keep their placeholder – and
+    only if no remaining person still uses them. Nothing is committed; returns the number of forgotten values."""
+    import secrets
+
+    from .models import DiagAlias, DirectoryPerson, User, db
+    users: set[str] = set()
+    mails: set[str] = set()
+    names: set[str] = set()
+
+    def cns(dn: str) -> set[str]:
+        return {_norm(v) for k, v in DN_PART_RX.findall(dn or "") if k.upper() == "CN"}
+
+    for model, dn_col in ((User, User.ldap_dn), (DirectoryPerson, DirectoryPerson.dn)):
+        for name, mail, dn in db.session.query(model.username, model.email, dn_col):
+            users.add(_norm(name or ""))
+            mails.add(_norm(mail or ""))
+            names |= cns(dn)
+    forget: set[tuple[str, str]] = set()
+    for _name, mail, dn in gone:
+        if mail and _norm(mail) not in mails:
+            forget.add(("mail", _norm(mail)))
+        forget |= {("name", cn) for cn in cns(dn) if cn not in names}
+    for real, in db.session.query(DiagAlias.real).filter(DiagAlias.kind == "user").all():
+        if real not in users and not real.startswith(FORGOTTEN):
+            forget.add(("user", real))
+    n = 0
+    for kind, real in forget:
+        row = db.session.get(DiagAlias, (kind, real))
+        if row is not None:
+            # unique marker: two values may (from concurrent packages) share a placeholder – never a key clash
+            n += db.session.query(DiagAlias).filter(DiagAlias.kind == kind, DiagAlias.real == real).update(
+                {DiagAlias.real: f"{FORGOTTEN}{row.alias}:{secrets.token_hex(6)}"}, synchronize_session=False)
+    return n
 
 
 class Anonymizer:
@@ -553,6 +598,10 @@ def mask_secrets(t: str) -> str:
     return SECRET_RX.sub(lambda m: f"{m.group(1)}{m.group(2)}***", t)
 
 
+def _shown(real: str) -> str:
+    return "–" if real.startswith(FORGOTTEN) else real
+
+
 def lookup(query: str) -> list[tuple[str, str, str]]:
     """Maintenance page: placeholder → real value (or the other way round). (kind, alias, real)"""
     from .models import DiagAlias
@@ -560,7 +609,8 @@ def lookup(query: str) -> list[tuple[str, str, str]]:
     if not q:
         return []
     rows = DiagAlias.query.all()
-    hits = [(a.kind, a.alias, a.real) for a in rows if q in a.alias.lower() or q in a.real]
+    hits = [(a.kind, a.alias, _shown(a.real)) for a in rows
+            if q in a.alias.lower() or (q in a.real and not a.real.startswith(FORGOTTEN))]
     return sorted(hits, key=lambda x: (x[0], x[1]))[:200]
 
 
@@ -569,7 +619,7 @@ def mapping_csv() -> str:
     out = io.StringIO()
     out.write("Art;Platzhalter;Echter Wert;angelegt\n")
     for a in DiagAlias.query.order_by(DiagAlias.kind, DiagAlias.alias).all():
-        cells = [a.kind, a.alias, a.real, f"{a.created_at:%Y-%m-%d %H:%M}"]
+        cells = [a.kind, a.alias, _shown(a.real), f"{a.created_at:%Y-%m-%d %H:%M}"]
         out.write(";".join('"' + c.replace('"', '""') + '"' if re.search(r'[;"\n]', c) else c for c in cells) + "\n")
     return out.getvalue()
 

@@ -221,6 +221,13 @@ def restore_backup(name: str) -> Path | None:
     t = sqlite3.connect(str(target), timeout=30)
     try:
         s.backup(t)
+        # Sessions signed out, password changes and locks made after the backup must stay in force: end every
+        # session of the restored state (all users sign in again)
+        try:
+            t.execute("UPDATE users SET auth_epoch = auth_epoch + 1")
+            t.commit()
+        except sqlite3.Error:
+            pass    # very old database without the column – it has no session generations to restore
     finally:
         s.close()
         t.close()

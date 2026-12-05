@@ -1,5 +1,47 @@
 [
  {
+  "version": "3.5.3",
+  "date": "2026-12-05",
+  "items": [
+   {
+    "kind": "security",
+    "audience": "admin",
+    "de": {
+     "title": "Sicherheitskorrekturen aus dem Code-Audit",
+     "text": "Eine noch offene Anmeldung eines gelöschten Kontos gilt nie mehr für ein neu angelegtes Konto. Das Löschen der Gruppe für neue Leser setzt diese Einstellung zurück. Das Wiederherstellen einer Sicherung beendet alle Anmeldungen. Gelöschte Konten verschwinden auch aus dem E-Mail-Protokoll und aus der Platzhalter-Liste des Diagnosepakets."
+    },
+    "en": {
+     "title": "Security fixes from the code audit",
+     "text": "A still open sign-in of a deleted account never counts for a newly created account any more. Deleting the group for new readers resets that setting. Restoring a backup ends all sign-ins. Deleted accounts also disappear from the email log and from the placeholder list of the diagnostic package."
+    }
+   },
+   {
+    "kind": "fixed",
+    "audience": "admin",
+    "de": {
+     "title": "Neues Passwort hebt Anmeldesperre auf",
+     "text": "Setzen Sie im Benutzerformular ein neues Passwort, ist eine Anmeldesperre nach Fehlversuchen sofort aufgehoben."
+    },
+    "en": {
+     "title": "New password lifts the sign-in lock",
+     "text": "If you set a new password in the user form, a sign-in lock after failed attempts is lifted at once."
+    }
+   },
+   {
+    "kind": "improved",
+    "audience": "librarian",
+    "de": {
+     "title": "Theke auf dem Handy, Doppelklick",
+     "text": "An der Theke sind Treffer und offene Ausleihen auf dem Handy wieder lesbar. Formulare werden bei einem Doppelklick nur einmal abgeschickt."
+    },
+    "en": {
+     "title": "Lending desk on phones, double clicks",
+     "text": "At the lending desk, matches and open loans are readable on phones again. Forms are sent only once on a double click."
+    }
+   }
+  ]
+ },
+ {
   "version": "3.5.2",
   "date": "2026-11-25",
   "items": [

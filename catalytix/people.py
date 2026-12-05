@@ -408,8 +408,11 @@ def is_running() -> bool:
 
 def clear_cache() -> int:
     from .models import DirectoryPerson, set_setting
+    gone = [(p.username or "", p.email or "", p.dn or "") for p in DirectoryPerson.query.all()]
     n = DirectoryPerson.query.delete()
     set_setting("dircache_ok_at", "")
+    from .diagnostics import prune_aliases
+    prune_aliases(gone)    # the placeholder table must not keep the removed people either
     db.session.commit()
     return n
 
@@ -540,8 +543,13 @@ def _store_cache(people, uncertain, started) -> dict:
             row.resolved_at = started
     gone = [k for k, row in old.items()
             if k not in seen and k not in unsure_names and not (row.guid and row.guid in unsure_guids)]
+    removed = [(old[k].username or "", old[k].email or "", old[k].dn or "") for k in gone]
     for k in gone:            # disabled, deleted or no longer authorized in AD
         db.session.delete(old[k])
+    if removed:               # the diagnostic placeholders must not keep them either
+        from .diagnostics import prune_aliases
+        db.session.flush()
+        prune_aliases(removed)
     return {"added": added, "changed": changed, "removed": len(gone)}
 
 

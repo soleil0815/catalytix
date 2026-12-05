@@ -2,6 +2,48 @@
 
 The current version is shown at the bottom left of the sidebar after signing in. German version: [CHANGELOG.md](CHANGELOG.md).
 
+## 3.5.3 – 2026-12-05
+Code audit December 2026.
+
+**Security**
+- Debian packages at the state of 2026-12-05 (including OpenSSL 3.5.9 instead of 3.5.7). The Debian archive does not
+  deliver the fix OpenSSL 3.5.10 for two vulnerabilities rated high yet; it comes with the next security update
+  (temporary exception until 2026-12-19).
+- **A deleted account's session counted for a new account:** SQLite reuses the number of the newest account after it
+  is deleted. A still open sign-in of the deleted account then counted for the next new account – in the worst case a
+  new administrator. New accounts now start with a random session generation; old sessions never match.
+- **Deleted group as the group for new readers:** if the self-registration group was deleted and a new group created,
+  the new one could get the same number – self-registered people then landed in it. Deleting the group now resets the
+  setting.
+- **Restoring a backup** now ends all sign-ins. Before, sessions ended after the backup was taken (sign out
+  everywhere, password change) were valid again after the restore.
+- **Deleting an account** now also removes its entries in the email log (subject with the book title) and the real
+  name or address behind its placeholders in the diagnostic package; the same happens when a person is removed from
+  the AD cache. The placeholder itself is never given out again.
+
+**Fixed**
+- A new password set by an admin in the user form now also lifts a sign-in lock (as `reset-password` already did).
+- Deleting an account at the very moment the same person borrowed a book could silently delete the new loan with
+  SQLite. Now the checkout waits, and open loans are never deleted.
+- English interface: the version check button said "Review now" instead of "Check now"; "Last checked" shows the
+  date in the language's format.
+
+**Improved (usability)**
+- Lending desk on phones: matches and open loans are readable; the button moves below the title instead of squeezing
+  the title to one letter per line.
+- Forms are sent only once on a double click (e.g. new book, backup, AD test).
+- Switching off "Reserve" asks first, because it deletes all open reservations.
+- New user / new group: after an error (e.g. name taken) the input is kept.
+- Lending desk: "Nobody found" and "Several people match" are now different messages.
+- User list: the name leads straight to editing. "Skip to content" link for keyboard users. Hint "min. 10
+  characters" for a new user's password.
+
+**Internal**
+- Type checking (mypy) now also strict for `twofa.py`, `ldap_auth.py` and `reservations.py`.
+- ZAP scan: false positives with reasons in `.zap/rules.tsv`; the workflow runs with `bash`/`pipefail`.
+- Security update: draft releases no longer count as the "highest version". `update.sh --help` no longer prints code.
+- Help, manual and README: seven settings tabs (Maintenance), English menu names, privacy note on placeholders.
+
 ## 3.5.2 – 2026-11-25
 **Fixed**
 - **Backups before an update were kept indefinitely:** the three newest "before update to X.Y.Z" backups never

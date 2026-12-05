@@ -424,7 +424,7 @@ class CiHelperTests(unittest.TestCase):
                     self.assertIn("::error title=Tests failed in the image", r.stdout)
 
     def test_workflows_run_with_bash_pipefail(self):
-        for name in ("build.yml", "security-update.yml", "scan.yml", "foundation.yml"):
+        for name in ("build.yml", "security-update.yml", "scan.yml", "foundation.yml", "zap-scan.yml"):
             self.assertIn("defaults:\n  run:\n    shell: bash\n", workflow(name), name)
 
     def test_highest_release_is_by_number(self):

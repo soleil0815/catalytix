@@ -56,7 +56,8 @@
 
     <section class="card card-pad" id="vormerken">
       <h2 style="margin-bottom: 6px">{{ icon("pin") }} {{ _("Vormerken") }}</h2>
-      <label class="check"><input type="checkbox" name="reservations_enabled" value="1" {{ 'checked' if s('reservations_enabled') == '1' }}>
+      <label class="check"><input type="checkbox" name="reservations_enabled" value="1" {{ 'checked' if s('reservations_enabled') == '1' }}
+             data-confirm-off="{{ _('Vormerken ausschalten? Alle offenen Vormerkungen werden dabei gelöscht.') }}">
         <span>{{ _("Vormerken verliehener Bücher") }}<small class="muted">{{ _("Sind alle Exemplare verliehen, kann man ein Buch vormerken. Wird eines frei, wird es für die erste Person in der Warteschlange zurückgelegt; sie bekommt eine E-Mail. Vorgemerkte Bücher können Leser nicht selbst verlängern. Ausschalten löscht alle offenen Vormerkungen.") }}</small></span></label>
       <div class="form-grid" style="margin-top: 12px">
         <div class="field span-3"><label for="f-reservation-hold-days">{{ _("Abholfrist (Tage)") }}</label><input id="f-reservation-hold-days" type="number" name="reservation_hold_days" min="1" max="60" value="{{ s('reservation_hold_days') }}">
@@ -114,7 +115,7 @@
             <option value="">{{ _("keine (nur allgemeine Bücher)") }}</option>
             {% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if s('registration_group_id') == g.id|string }}>{{ g.name }}</option>{% endfor %}
           </select></div>
-        <div class="field span-3"><label>{{ _("Datenschutzerklärung") }}</label>
+        <div class="field span-3"><span class="lbl">{{ _("Datenschutzerklärung") }}</span>
           <div class="hint" style="margin-top: 6px">{% if s('privacy_url') %}{{ _("Wird bei der Registrierung angezeigt und muss bestätigt werden.") }}{% else %}{{ _("Noch keine hinterlegt – siehe <i>Datenschutz → Rechtliches</i>.") }}{% endif %}</div></div>
       </div>
     </section>

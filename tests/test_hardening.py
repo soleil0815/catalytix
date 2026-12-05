@@ -90,6 +90,8 @@ class SessionTests(Base):
         self.assertFalse(self.logged_in(other))
 
     def test_legacy_session_id_still_accepted(self):
+        self.leser.auth_epoch = 0     # account from before the session generation (new accounts start random)
+        db.session.commit()
         with self.c.session_transaction() as s:
             s["_user_id"] = str(self.leser.id)
             s["_fresh"] = True

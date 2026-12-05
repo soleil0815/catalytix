@@ -196,7 +196,7 @@ code, .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-si
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
 
 /* ------------------------------------------------------------ Forms */
-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+label, .lbl { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
 input[type=text], input[type=search], input[type=password], input[type=email], input[type=number], input[type=date],
 input[type=url], select, textarea {
   width: 100%; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--card);
@@ -308,6 +308,11 @@ td.actions-cell { text-align: right; white-space: nowrap; }
 .list-row .grow b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .list-row .row-badge { margin-top: 5px; }
 .list-row .row-badge .badge { white-space: normal; }
+/* Phones: badges and the button move below the title instead of squeezing it to one letter per line */
+@media (max-width: 560px) {
+  .list-row.stack-sm { flex-wrap: wrap; row-gap: 8px; }
+  .list-row.stack-sm .grow { flex-basis: calc(100% - 52px); }
+}
 
 /* ------------------------------------------------------------ Scanner */
 .scan-box { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 60vh; }
@@ -539,6 +544,11 @@ td { overflow-wrap: break-word; }
 .coffee-btn { display: inline-flex; align-items: center; gap: 10px; padding: 10px 20px; border-radius: 9px;
   background: #ffdd00; color: #0d0c22; border: 1px solid #e3c400; font-weight: 700; text-decoration: none; }
 .coffee-btn:hover { background: #ffe74d; color: #0d0c22; text-decoration: none; }
+/* Keyboard: first Tab stop jumps over the navigation straight to the page content */
+.skip-link { position: absolute; left: -9999px; top: 8px; z-index: 1000; padding: 8px 14px; border-radius: 8px;
+  background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.skip-link:focus { left: 12px; }
+main.content:focus { outline: none; }
 .coffee-btn:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
 .coffee-btn .i { width: 18px; height: 18px; stroke: currentColor; }
 

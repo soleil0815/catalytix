@@ -29,7 +29,7 @@
           </select>
           <div class="hint">{{ _("Leser: ausleihen · Verwalter: Bestand &amp; Ausleihe ihrer Gruppen · Administrator: alles") }}</div></div>
         {% if not ldap_user %}
-        <div class="field span-3"><label for="f-password">{{ _("Passwort") if is_new else _("Neues Passwort") }}</label>
+        <div class="field span-3"><label for="f-password">{{ _("Passwort <small>(mind. 10 Zeichen)</small>") if is_new else _("Neues Passwort") }}</label>
           <input id="f-password" type="password" name="password" minlength="10" autocomplete="new-password" {{ "required" if is_new }}
                  placeholder="{{ '' if is_new else _('leer lassen = unverändert') }}"></div>
         {% endif %}
@@ -46,7 +46,7 @@
       <p class="muted" style="font-size: 13.5px">{{ _("Bestimmt, welche Bücher ausgeliehen (Leser) bzw. verwaltet (Verwalter) werden dürfen. Verwalter ohne Gruppe verwalten den gesamten Bestand.") }}</p>
       <div class="chips">
         {% for g in groups %}
-        <label class="chip"><input type="checkbox" name="groups" value="{{ g.id }}" {{ "checked" if g in user.groups }}>
+        <label class="chip"><input type="checkbox" name="groups" value="{{ g.id }}" {{ "checked" if (g.id in sel_groups if sel_groups else g in user.groups) }}>
           <span class="dot" style="background: {{ g.color }}"></span>{{ g.name }}{% if g.ldap_dn %} <small class="muted">AD</small>{% endif %}</label>
         {% else %}
         <p class="muted">{{ _("Noch keine Gruppen.") }} <a href="{{ url_for('admin.group_new') }}">{{ _("Gruppe anlegen →") }}</a></p>

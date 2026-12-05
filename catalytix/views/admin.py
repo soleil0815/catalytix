@@ -184,17 +184,26 @@ def _save_user(user: User, is_new: bool):
 @admin_required
 def user_new():
     user = User(active=True, role="reader", auth_source="local")
+    sel_groups = None
     if request.method == "POST":
         err = _save_user(user, True)
         if err:
             flash(err, "error")
+            # keep what was typed (the account is not created): fields, role and groups
+            user.username = form_str("username", 120)
+            user.display_name = form_str("display_name", 200)
+            user.email = form_str("email", 200)
+            user.role = request.form.get("role") if request.form.get("role") in ROLES else "reader"
+            user.active = form_bool("active")
+            user.email_notifications = form_bool("email_notifications")
+            sel_groups = set(_ids(request.form.getlist("groups")))
         else:
             db.session.add(user)
             db.session.commit()
             flash(_("Benutzer {name} angelegt.", name=user.username), "success")
             return redirect(url_for("admin.users"))
     return render_template("admin/user_form.html", user=user, groups=Group.query.order_by(Group.name).all(),
-                           is_new=True)
+                           is_new=True, sel_groups=sel_groups)
 
 
 @bp.route("/benutzer/<int:user_id>", methods=["GET", "POST"])
@@ -208,6 +217,10 @@ def user_edit(user_id):
             db.session.rollback()
         else:
             db.session.commit()
+            if request.form.get("password") and user.auth_source == "local":
+                # like the reset-password command: a new password must not wait for an old sign-in lock
+                from .. import lockout
+                lockout.unlock_user(user.username)
             from .. import reservations
             reservations.revalidate([user.id])   # locked or group removed: release reservations
             flash(_("Benutzer gespeichert."), "success")
@@ -459,6 +472,12 @@ def group_new():
         err = _save_group(group)
         if err:
             flash(err, "error")
+            # keep what was typed (the group is not created)
+            from ..branding import clean_hex
+            group.name = form_str("name", 120)
+            group.description = form_str("description", 500)
+            group.ldap_dn = form_str("ldap_dn", 500)
+            group.color = clean_hex(form_str("color", 16)) or "#2f6f62"
         else:
             db.session.add(group)
             db.session.commit()
@@ -494,6 +513,10 @@ def group_delete(group_id):
     n = len(group.books)
     for b in group.books:
         b.group_id = None
+    # Default group for self-registration: forget it – otherwise a group created later with the same (reused) ID
+    # would silently receive every new self-registered account
+    if get_setting("registration_group_id") == str(group.id):
+        set_setting("registration_group_id", "")
     db.session.delete(group)
     db.session.commit()
     flash(_n("Gruppe {name} gelöscht. {n} Buch ist jetzt allgemein verfügbar.",

@@ -44,8 +44,29 @@
 
   document.addEventListener("submit", (e) => {
     const msg = e.target.dataset && e.target.dataset.confirm;
-    if (msg && !window.confirm(msg)) e.preventDefault();
+    if (msg && !window.confirm(msg)) { e.preventDefault(); return; }
+    // A checkbox that was on and is now switched off, where that deletes something (data-confirm-off)
+    if (e.target.querySelectorAll) {
+      for (const box of e.target.querySelectorAll("input[type=checkbox][data-confirm-off]")) {
+        if (box.defaultChecked && !box.checked && !window.confirm(box.dataset.confirmOff)) { e.preventDefault(); return; }
+      }
+    }
   }, true);
+  // Double click / impatient second click on a slow form (backup, AD test, new book …): send it only once.
+  // Bubble phase, so a cancelled confirmation or a form handled by script (preventDefault) is not counted.
+  // Released after 10 s – a form that answers with a download keeps the page open.
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (e.defaultPrevented || !f.getAttribute || (f.getAttribute("method") || "").toLowerCase() !== "post") return;
+    const now = Date.now();
+    if (f.dataset.sentAt && now - Number(f.dataset.sentAt) < 10000) { e.preventDefault(); return; }
+    f.dataset.sentAt = String(now);
+    f.setAttribute("aria-busy", "true");
+    setTimeout(() => { delete f.dataset.sentAt; f.removeAttribute("aria-busy"); }, 10000);
+  });
+  window.addEventListener("pageshow", () => {   // back button (bfcache): forms usable again
+    $$("form[data-sent-at]").forEach((f) => { delete f.dataset.sentAt; f.removeAttribute("aria-busy"); });
+  });
 
   // Small helpers instead of inline on…-attributes (allows a strict Content-Security-Policy)
   document.addEventListener("submit", (e) => {

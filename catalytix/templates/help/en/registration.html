@@ -7,7 +7,7 @@ Currently: <b>{% if f.registration_mode == "approval" %}allowed – administrato
 </ul>
 <p><b>Options:</b></p>
 <ul>
-  <li><span class="ui">Require email confirmation</span> – link by email, valid for 48 hours.{% if f.registration_verify and not f.mail_on %} <b>Note:</b> email delivery is not active, so confirmation is currently not enforced.{% endif %}</li>
+  <li><span class="ui">Require email address confirmation</span> – link by email, valid for 48 hours.{% if f.registration_verify and not f.mail_on %} <b>Note:</b> email delivery is not active, so confirmation is currently not enforced.{% endif %}</li>
   <li><span class="ui">Notify administrators of new registrations by email</span> about every new registration.</li>
   <li><span class="ui">Only allow these email domains</span>, e.g. <code>school.org</code> (subdomains included).</li>
   <li><span class="ui">Group for new readers</span> – otherwise they only see general books.</li>

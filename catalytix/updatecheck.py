@@ -149,6 +149,10 @@ def notice(user, now: datetime | None = None) -> dict | None:
 def status() -> dict:
     """For Settings → Wartung."""
     res = result()
-    return {"on": get_bool(KEY_ON), "current": _current(), "checked": res.get("checked", ""),
+    try:   # shown with the date filter of the current language, not as a raw ISO time stamp
+        checked: datetime | None = datetime.fromisoformat(str(res.get("checked") or ""))
+    except ValueError:
+        checked = None
+    return {"on": get_bool(KEY_ON), "current": _current(), "checked": checked,
             "ok": res.get("ok"), "error": res.get("error", ""), "detail": res.get("detail", ""), "latest": res.get("latest", ""),
             "newer": newer_than_running(res.get("latest")), "url": res.get("url") or RELEASES_URL}

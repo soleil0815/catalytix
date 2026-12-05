@@ -15,6 +15,7 @@
 </head>
 <body>
 {% block body %}
+<a class="skip-link" href="#main">{{ _("Zum Inhalt springen") }}</a>
 {% set ep = request.endpoint or "" %}
 <div class="app">
   <aside class="sidebar" id="sidebar">
@@ -105,7 +106,7 @@
         </div>
       </details>
     </header>
-    <main class="content">
+    <main class="content" id="main" tabindex="-1">
       {% block content %}{% endblock %}
     </main>
   </div>

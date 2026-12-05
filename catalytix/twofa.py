@@ -17,13 +17,19 @@ import json
 import secrets
 import struct
 import time
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote
 
 from cryptography.fernet import Fernet, InvalidToken
 from flask import current_app
+from sqlalchemy.engine import CursorResult
 from werkzeug.security import check_password_hash
 
 from .models import ROLE_ADMIN, ROLE_LIBRARIAN, User, WebAuthnCredential, db, get_setting, hash_secret
+
+if TYPE_CHECKING:
+    from fido2.server import Fido2Server
+    from fido2.webauthn import AttestedCredentialData
 
 TOTP_PERIOD = 30
 TOTP_DIGITS = 6
@@ -107,9 +113,9 @@ def verify_user_totp(user: User, code: str) -> bool:
     # Atomic: only whoever consumes the time step first gets through – even with concurrent
     # requests in multiple threads/processes with the same code.
     from sqlalchemy import func, update
-    res = db.session.execute(
+    res = cast(CursorResult[Any], db.session.execute(
         update(User).where(User.id == user.id, func.coalesce(User.totp_last_step, 0) < step)
-        .values(totp_last_step=step).execution_options(synchronize_session=False))
+        .values(totp_last_step=step).execution_options(synchronize_session=False)))
     db.session.commit()
     db.session.refresh(user)
     return res.rowcount == 1
@@ -151,9 +157,9 @@ def use_recovery_code(user: User, code: str) -> bool:
         # Atomic (compare-and-swap): only apply if the list is unchanged since it was read –
         # otherwise the same code could count twice with concurrent requests, or another
         # used code could reappear.
-        res = db.session.execute(
+        res = cast(CursorResult[Any], db.session.execute(
             update(User).where(User.id == user.id, User.recovery_codes == old)
-            .values(recovery_codes=json.dumps(hashes)).execution_options(synchronize_session=False))
+            .values(recovery_codes=json.dumps(hashes)).execution_options(synchronize_session=False)))
         db.session.commit()
         db.session.refresh(user)
         if res.rowcount == 1:
@@ -161,7 +167,7 @@ def use_recovery_code(user: User, code: str) -> bool:
     return False
 
 
-def reset_2fa(user: User):
+def reset_2fa(user: User) -> None:
     user.totp_enabled = False
     user.totp_secret = ""
     user.totp_last_step = 0
@@ -201,9 +207,9 @@ def required_for(user: User) -> bool:
     if policy == "all":
         return True
     if policy == "librarians":
-        return user.role in (ROLE_LIBRARIAN, ROLE_ADMIN)
+        return bool(user.role in (ROLE_LIBRARIAN, ROLE_ADMIN))
     if policy == "admins":
-        return user.role == ROLE_ADMIN
+        return bool(user.role == ROLE_ADMIN)
     return False
 
 
@@ -213,7 +219,7 @@ def rp_id_for(host: str) -> str:
     return (host or "").split(":")[0].strip("[]").lower()
 
 
-def _server(rp_id: str):
+def _server(rp_id: str) -> Fido2Server:
     from fido2.server import Fido2Server
     from fido2.webauthn import PublicKeyCredentialRpEntity
     return Fido2Server(PublicKeyCredentialRpEntity(id=rp_id, name=_rp_name()))
@@ -224,7 +230,7 @@ def _rp_name() -> str:
     return library_name()
 
 
-def _cred_data(cred: WebAuthnCredential):
+def _cred_data(cred: WebAuthnCredential) -> AttestedCredentialData:
     from fido2.webauthn import AttestedCredentialData
     return AttestedCredentialData(base64.b64decode(cred.credential_data))
 
@@ -259,25 +265,29 @@ def passkey_hint(user: User) -> bool:
     return passkey_possible(user) and not user.passkey_hint_off and not has_passkey(user)
 
 
-def webauthn_register_begin(user: User, rp_id: str, passkey: bool = False):
+def webauthn_register_begin(user: User, rp_id: str, passkey: bool = False) -> tuple[dict[str, Any], Any]:
     """passkey=True: stored on the device (discoverable) and only usable with fingerprint/face/PIN (user
     verification) – such a key signs in on its own, without a password. Otherwise a second factor."""
-    from fido2.webauthn import PublicKeyCredentialUserEntity
+    from fido2.webauthn import PublicKeyCredentialUserEntity, ResidentKeyRequirement, UserVerificationRequirement
     existing = [_cred_data(c) for c in user.webauthn_credentials if c.rp_id == rp_id]
-    mode = "required" if passkey else "discouraged"
+    # fido2's string enums: equal to (and serialized as) "required" / "discouraged"
+    uv = UserVerificationRequirement.REQUIRED if passkey else UserVerificationRequirement.DISCOURAGED
+    rk = ResidentKeyRequirement.REQUIRED if passkey else ResidentKeyRequirement.DISCOURAGED
     options, state = _server(rp_id).register_begin(
         PublicKeyCredentialUserEntity(id=user_handle(user), name=user.username, display_name=user.name),
-        existing, user_verification=mode, resident_key_requirement=mode)
+        existing, user_verification=uv, resident_key_requirement=rk)
     return dict(options), state
 
 
-def webauthn_register_complete(user: User, rp_id: str, state, response: dict, name: str,
+def webauthn_register_complete(user: User, rp_id: str, state: Any, response: dict[str, Any], name: str,
                                passkey: bool = False) -> WebAuthnCredential:
     from fido2.utils import websafe_encode
     auth_data = _server(rp_id).register_complete(state, response)   # with UV "required" in the state: checked
     if passkey and not auth_data.is_user_verified():
         raise ValueError("passkey without user verification")
     cd = auth_data.credential_data
+    if cd is None:   # cannot happen: register_complete() already checks that the credential data is present
+        raise ValueError("registration without credential data")
     default = "Passkey" if passkey else "Sicherheitsschlüssel"
     cred = WebAuthnCredential(user_id=user.id, rp_id=rp_id, name=(name or default)[:100],
                               credential_id=websafe_encode(cd.credential_id),
@@ -288,15 +298,16 @@ def webauthn_register_complete(user: User, rp_id: str, state, response: dict, na
     return cred
 
 
-def webauthn_auth_begin(user: User, rp_id: str):
+def webauthn_auth_begin(user: User, rp_id: str) -> tuple[dict[str, Any] | None, Any]:
+    from fido2.webauthn import UserVerificationRequirement
     creds = [_cred_data(c) for c in user.webauthn_credentials if c.rp_id == rp_id]
     if not creds:
         return None, None
-    options, state = _server(rp_id).authenticate_begin(creds, user_verification="discouraged")
+    options, state = _server(rp_id).authenticate_begin(creds, user_verification=UserVerificationRequirement.DISCOURAGED)
     return dict(options), state
 
 
-def webauthn_auth_complete(user: User, rp_id: str, state, response: dict) -> bool:
+def webauthn_auth_complete(user: User, rp_id: str, state: Any, response: dict[str, Any]) -> bool:
     from datetime import datetime
 
     from fido2.utils import websafe_encode
@@ -321,14 +332,15 @@ def webauthn_auth_complete(user: User, rp_id: str, state, response: dict) -> boo
 
 # ---------------------------------------------------------------- Passkey sign-in (without a password)
 
-def passkey_auth_begin(rp_id: str):
+def passkey_auth_begin(rp_id: str) -> tuple[dict[str, Any], Any]:
     """Options for "sign in with a passkey": no account named – the browser offers the passkeys it has for this
     address; fingerprint/face/PIN required."""
-    options, state = _server(rp_id).authenticate_begin(None, user_verification="required")
+    from fido2.webauthn import UserVerificationRequirement
+    options, state = _server(rp_id).authenticate_begin(None, user_verification=UserVerificationRequirement.REQUIRED)
     return dict(options), state
 
 
-def passkey_auth_complete(rp_id: str, state, response: dict) -> User | None:
+def passkey_auth_complete(rp_id: str, state: Any, response: dict[str, Any]) -> User | None:
     """The account of a valid passkey sign-in, or None. Checks: a key registered as passkey for this address, the
     account it belongs to (user handle), signature and user verification (fido2, from the state) and the
     counter (clone detection)."""
@@ -354,4 +366,5 @@ def passkey_auth_complete(rp_id: str, state, response: dict) -> User | None:
     stored.sign_count = counter
     stored.last_used_at = datetime.now()
     db.session.commit()
-    return stored.user
+    owner: User = stored.user
+    return owner

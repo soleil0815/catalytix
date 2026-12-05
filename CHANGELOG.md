@@ -17,8 +17,8 @@ Code-Audit Dezember 2026.
 - **Wiederherstellen einer Sicherung** beendet jetzt alle Anmeldungen. Vorher galten nach der Rücksicherung wieder
   Sitzungen, die nach der Sicherung beendet worden waren (Abmelden überall, Passwortwechsel).
 - **Löschen eines Kontos** entfernt jetzt auch seine Einträge im E-Mail-Protokoll (Betreff mit Buchtitel) und den
-  echten Namen bzw. die Adresse hinter seinen Platzhaltern im Diagnosepaket. Platzhalter von Personen, die es nicht
-  mehr gibt (z. B. aus dem AD-Cache entfernt), werden täglich bereinigt; der Platzhalter selbst wird nie neu vergeben.
+  echten Namen bzw. die Adresse hinter seinen Platzhaltern im Diagnosepaket; ebenso, wenn eine Person aus dem AD-Cache
+  entfernt wird. Der Platzhalter selbst wird nie neu vergeben.
 
 **Behoben**
 - Ein neues Passwort, das ein Admin im Benutzerformular setzt, hebt jetzt auch eine Anmeldesperre auf (wie schon

@@ -15,8 +15,8 @@ Code audit December 2026.
 - **Restoring a backup** now ends all sign-ins. Before, sessions ended after the backup was taken (sign out
   everywhere, password change) were valid again after the restore.
 - **Deleting an account** now also removes its entries in the email log (subject with the book title) and the real
-  name or address behind its placeholders in the diagnostic package. Placeholders of people who no longer exist (e.g.
-  removed from the AD cache) are cleaned up daily; the placeholder itself is never given out again.
+  name or address behind its placeholders in the diagnostic package; the same happens when a person is removed from
+  the AD cache. The placeholder itself is never given out again.
 
 **Fixed**
 - A new password set by an admin in the user form now also lifts a sign-in lock (as `reset-password` already did).

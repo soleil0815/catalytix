@@ -258,26 +258,44 @@ def _norm(value: str) -> str:
     return value.strip().lower()
 
 
-def prune_aliases() -> int:
-    """Forget the real value behind placeholders of people who no longer exist (account deleted, removed from the AD
-    cache): the placeholder table must not keep real names and addresses longer than the data itself. The placeholder
-    itself stays reserved, so it never points to a different person later. Addresses still used in the settings are
-    kept. Nothing is committed; returns the number of forgotten values."""
-    from .models import DiagAlias, DirectoryPerson, Setting, User, db
+def prune_aliases(gone: Iterable[tuple[str, str, str]] = ()) -> int:
+    """Forget the real value behind placeholders of people who no longer exist: the placeholder table must not keep
+    real names and addresses longer than the data itself. The placeholder itself stays reserved, so it never points
+    to a different person later.
+
+    Usernames are compared with all accounts and cached AD people. Addresses and AD names (CN) are only forgotten for
+    the people in `gone` (username, e-mail, DN) – addresses learned from other text keep their placeholder – and
+    only if no remaining person still uses them. Nothing is committed; returns the number of forgotten values."""
+    import secrets
+
+    from .models import DiagAlias, DirectoryPerson, User, db
     users: set[str] = set()
     mails: set[str] = set()
-    for model in (User, DirectoryPerson):
-        for name, mail in db.session.query(model.username, model.email):
+    names: set[str] = set()
+
+    def cns(dn: str) -> set[str]:
+        return {_norm(v) for k, v in DN_PART_RX.findall(dn or "") if k.upper() == "CN"}
+
+    for model, dn_col in ((User, User.ldap_dn), (DirectoryPerson, DirectoryPerson.dn)):
+        for name, mail, dn in db.session.query(model.username, model.email, dn_col):
             users.add(_norm(name or ""))
             mails.add(_norm(mail or ""))
-    for (value,) in db.session.query(Setting.value):
-        mails.update(_norm(m) for m in EMAIL_RX.findall(value or ""))
+            names |= cns(dn)
+    forget: set[tuple[str, str]] = set()
+    for _name, mail, dn in gone:
+        if mail and _norm(mail) not in mails:
+            forget.add(("mail", _norm(mail)))
+        forget |= {("name", cn) for cn in cns(dn) if cn not in names}
+    for real, in db.session.query(DiagAlias.real).filter(DiagAlias.kind == "user").all():
+        if real not in users and not real.startswith(FORGOTTEN):
+            forget.add(("user", real))
     n = 0
-    for kind, alive in (("user", users), ("mail", mails)):
-        for real, alias in db.session.query(DiagAlias.real, DiagAlias.alias).filter(DiagAlias.kind == kind).all():
-            if real not in alive and not real.startswith(FORGOTTEN):
-                n += db.session.query(DiagAlias).filter(DiagAlias.kind == kind, DiagAlias.real == real).update(
-                    {DiagAlias.real: FORGOTTEN + alias}, synchronize_session=False)
+    for kind, real in forget:
+        row = db.session.get(DiagAlias, (kind, real))
+        if row is not None:
+            # unique marker: two values may (from concurrent packages) share a placeholder – never a key clash
+            n += db.session.query(DiagAlias).filter(DiagAlias.kind == kind, DiagAlias.real == real).update(
+                {DiagAlias.real: f"{FORGOTTEN}{row.alias}:{secrets.token_hex(6)}"}, synchronize_session=False)
     return n
 
 

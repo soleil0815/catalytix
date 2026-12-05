@@ -84,10 +84,11 @@ def delete_user(user) -> list[int]:
     for obj in [o for o in db.session.identity_map.values() if isinstance(o, Loan) and o.id in set(ids)]:
         db.session.expunge(obj)
     db.session.expire(user, ["loans"])
+    person = (user.username or "", user.email or "", user.ldap_dn or "")
     db.session.delete(user)
     db.session.flush()
     from .diagnostics import prune_aliases
-    prune_aliases()    # placeholders of the diagnostic package: forget the real name and address too
+    prune_aliases([person])    # placeholders of the diagnostic package: forget the real name and address too
     return books
 
 
@@ -138,7 +139,7 @@ def run_daily(now: datetime | None = None) -> dict | None:
         return None
     res = run_retention(now)
     from .diagnostics import prune_aliases
-    prune_aliases()    # people removed from the AD cache or deleted in the meantime
+    prune_aliases()    # usernames of people who no longer exist (e.g. removed by an older version)
     db.session.commit()
     set_setting("retention_last_result", f"{now:%d.%m.%Y %H:%M}: {format_result(res)}")
     db.session.commit()

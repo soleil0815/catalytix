@@ -151,6 +151,46 @@ class DeleteUserTests(Base):
         self.assertIn(("mail", "bibliothek@firma.local"), {(a.kind, a.real) for a in DiagAlias.query})
 
 
+class PlaceholderPruneTests(Base):
+    def test_shared_placeholder_does_not_block_deleting(self):
+        a, b = self.make_user("anna"), self.make_user("bert")
+        db.session.add_all([DiagAlias(kind="user", real="anna", alias="BENUTZER-005"),
+                            DiagAlias(kind="user", real="bert", alias="BENUTZER-005")])
+        db.session.commit()
+        retention.delete_user(a)
+        db.session.commit()
+        retention.delete_user(b)
+        db.session.commit()
+        self.assertEqual(User.query.count(), 0)
+        self.assertEqual(DiagAlias.query.count(), 2)
+
+    def test_ad_name_from_the_dn_is_forgotten(self):
+        u = self.make_user("mmuster")
+        u.auth_source = "ldap"
+        u.ldap_dn = "CN=Muster\\, Max,OU=Lehrer,DC=firma,DC=local"
+        u.display_name = "Max Muster"
+        db.session.commit()
+        an = diagnostics.Anonymizer()
+        an.learn()
+        an.save()
+        self.assertTrue(DiagAlias.query.filter_by(kind="name").count())
+        retention.delete_user(u)
+        db.session.commit()
+        self.assertFalse([a.real for a in DiagAlias.query.filter_by(kind="name")
+                          if not a.real.startswith(diagnostics.FORGOTTEN)])
+
+    def test_addresses_from_text_keep_their_placeholder(self):
+        u = self.make_user("weg")
+        an = diagnostics.Anonymizer()
+        first = an.alias("mail", "extern@example.org")
+        an.save()
+        retention.delete_user(u)
+        db.session.commit()
+        diagnostics.prune_aliases()
+        db.session.commit()
+        self.assertEqual(diagnostics.Anonymizer().alias("mail", "extern@example.org"), first)
+
+
 class DeleteUserRaceTests(unittest.TestCase):
     """File-based SQLite: a checkout committed by another request between the check and the delete."""
 

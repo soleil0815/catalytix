@@ -158,6 +158,8 @@ def _save_user(user: User, is_new: bool):
         # Decided manually (saved as approved or locked): that applies – the sync only re-enables accounts
         # that it locked itself
         user.ldap_gone_at = None
+    if user.id is not None and user.active and not active:
+        user.end_all_sessions()   # locked: sessions do not come back when the account is enabled again
     user.active = active
     if active and user.pending_approval:   # "Account active" checked = approved
         user.pending_approval = False

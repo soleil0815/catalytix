@@ -17,6 +17,7 @@ import json
 import secrets
 import struct
 import time
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote
 
@@ -25,7 +26,8 @@ from flask import current_app
 from sqlalchemy.engine import CursorResult
 from werkzeug.security import check_password_hash
 
-from .models import ROLE_ADMIN, ROLE_LIBRARIAN, User, WebAuthnCredential, db, get_setting, hash_secret
+from .models import (ROLE_ADMIN, ROLE_LIBRARIAN, UsedWebAuthnChallenge, User, WebAuthnCredential, db,
+                     get_setting, hash_secret)
 
 if TYPE_CHECKING:
     from fido2.server import Fido2Server
@@ -265,6 +267,43 @@ def passkey_hint(user: User) -> bool:
     return passkey_possible(user) and not user.passkey_hint_off and not has_passkey(user)
 
 
+class DuplicateCredential(ValueError):
+    """The key/passkey is already registered (on this or another account)."""
+
+
+CHALLENGE_KEEP = timedelta(hours=1)   # used challenges are remembered this long (states are valid for 5 minutes)
+
+
+def consume_challenge(state: Any) -> bool:
+    """Use the challenge of a WebAuthn state exactly once (3.6.0).
+
+    The state (with the challenge) lives in the client-side session cookie; popping it from the session does not help
+    against someone who sends an old copy of the cookie again. The hash of every challenge that was used is stored;
+    a second use is refused – across all workers, through the primary key."""
+    from sqlalchemy.exc import IntegrityError
+    challenge = state.get("challenge") if isinstance(state, dict) else None
+    if not isinstance(challenge, str) or not challenge:
+        return False
+    digest = hashlib.sha256(("webauthn-challenge:" + challenge).encode()).hexdigest()
+    now = datetime.now()
+    try:
+        UsedWebAuthnChallenge.query.filter(UsedWebAuthnChallenge.expires_at < now).delete(
+            synchronize_session=False)
+        db.session.add(UsedWebAuthnChallenge(challenge_hash=digest, expires_at=now + CHALLENGE_KEEP))
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return False
+    return True
+
+
+def cleanup_challenges(now: datetime | None = None) -> int:
+    n: int = UsedWebAuthnChallenge.query.filter(UsedWebAuthnChallenge.expires_at < (now or datetime.now())).delete(
+        synchronize_session=False)
+    db.session.commit()
+    return n
+
+
 def webauthn_register_begin(user: User, rp_id: str, passkey: bool = False) -> tuple[dict[str, Any], Any]:
     """passkey=True: stored on the device (discoverable) and only usable with fingerprint/face/PIN (user
     verification) – such a key signs in on its own, without a password. Otherwise a second factor."""
@@ -288,9 +327,13 @@ def webauthn_register_complete(user: User, rp_id: str, state: Any, response: dic
     cd = auth_data.credential_data
     if cd is None:   # cannot happen: register_complete() already checks that the credential data is present
         raise ValueError("registration without credential data")
+    cred_id = websafe_encode(cd.credential_id)
+    # 3.6.0: a credential ID belongs to exactly one account – passkey sign-in finds the account by it
+    if WebAuthnCredential.query.filter(WebAuthnCredential.credential_id == cred_id).first() is not None:
+        raise DuplicateCredential("credential ID already registered")
     default = "Passkey" if passkey else "Sicherheitsschlüssel"
     cred = WebAuthnCredential(user_id=user.id, rp_id=rp_id, name=(name or default)[:100],
-                              credential_id=websafe_encode(cd.credential_id),
+                              credential_id=cred_id,
                               credential_data=base64.b64encode(bytes(cd)).decode(),
                               sign_count=auth_data.counter, passkey=bool(passkey))
     db.session.add(cred)
@@ -351,9 +394,10 @@ def passkey_auth_complete(rp_id: str, state: Any, response: dict[str, Any]) -> U
 
     parsed = AuthenticationResponse.from_dict(response)
     cred_id = websafe_encode(parsed.raw_id)
-    stored = WebAuthnCredential.query.filter_by(credential_id=cred_id, rp_id=rp_id, passkey=True).first()
-    if stored is None:
+    found = WebAuthnCredential.query.filter_by(credential_id=cred_id, rp_id=rp_id, passkey=True).limit(2).all()
+    if len(found) != 1:     # unknown – or (registered before 3.6.0) the same ID on two accounts: never guess
         return None
+    stored = found[0]
     handle = parsed.response.user_handle
     if handle is not None and handle != user_handle(stored.user):
         return None

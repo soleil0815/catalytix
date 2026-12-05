@@ -96,7 +96,7 @@ def retire_account(user: User) -> None:
     if user.active:
         user.ldap_gone_at = user.ldap_gone_at or datetime.now()
     user.active = False
-    user.auth_epoch = (user.auth_epoch or 0) + 1
+    user.end_all_sessions()
     db.session.flush()
     log.warning("AD account %s belongs to a different person than before (new AD identifier) – old account "
                 "retired as %s", personal(old), personal(user.username))
@@ -251,6 +251,8 @@ def login():
 @bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
+    from .. import sessions
+    sessions.end_current()      # 3.6.0: a copy of the session cookie is no longer valid either
     for k in ("mfa_ok", "mfa_skipped", "mfa_setup", "mfa_pending", "show_new_codes", "totp_setup",
               "webauthn_state", "webauthn_reg_state", "ldap_ok_at"):
         session.pop(k, None)
@@ -298,6 +300,9 @@ def setup():
             setupcode.remove()
             lockout.clear(key)
             login_user(admin)
+            import time
+            from .security import AUTH_AT_KEY
+            session[AUTH_AT_KEY] = int(time.time())   # password just set: may set up 2FA right away
             flash(_("Willkommen! Die Bibliothek ist eingerichtet."), "success")
             return redirect(url_for("main.dashboard"))
     return render_template("setup.html")
@@ -355,9 +360,10 @@ def dashboard():
     compose_old = composefile.outdated() if current_user.is_admin else None
     from .. import twofa
     passkey_hint = twofa.passkey_hint(current_user)
-    # adding a factor needs a confirmed second factor in this session (see security._may_manage) – otherwise the
-    # suggestion leads to the security page, which asks for it
-    passkey_inline = passkey_hint and (bool(session.get("mfa_ok")) or not current_user.has_2fa)
+    # adding a factor needs a confirmed second factor in this session and (3.6.0) a recent sign-in or confirmation
+    # (see security.may_manage) – otherwise the suggestion leads to the security page, which asks for it
+    from .security import may_manage
+    passkey_inline = passkey_hint and may_manage()
     from .. import updatecheck
     update_notice = updatecheck.notice(current_user)
     return render_template("dashboard.html", update_notice=update_notice, my_loans=my_loans, newest=newest, stats=stats,

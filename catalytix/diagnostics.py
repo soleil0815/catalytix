@@ -79,7 +79,7 @@ PLAIN = {
     "brand_brass", "brand_side", "login_show_shelf", "default_language", "setup_completed", "dircache_ok_at",
     "dircache_retry_after", "dircache_running", "dircache_slot", "db_version", "db_upgrade_backup",
     "version_history", "backup_last_run", "retention_last_run", "mail_running",
-    "update_check", "update_check_result", "update_check_last_run",
+    "update_check", "update_check_result", "update_check_last_run", "session_records_since",
 }
 
 # Every table with what the package takes from it – only counts, never rows
@@ -87,7 +87,8 @@ TABLES = {"users": "Konten", "groups": "Gruppen", "user_groups": "Gruppenzuordnu
           "loans": "Ausleihen", "reservations": "Vormerkungen", "locations": "Standorte",
           "webauthn_credentials": "Sicherheitsschlüssel und Passkeys", "mail_log": "E-Mail-Protokoll",
           "login_attempts": "Fehlanmeldungen", "directory_people": "AD-Personen (Zwischenspeicher)",
-          "settings": "Einstellungen", "diag_aliases": "Platzhalter des Diagnosepakets"}
+          "settings": "Einstellungen", "diag_aliases": "Platzhalter des Diagnosepakets",
+          "user_sessions": "Angemeldete Sitzungen", "webauthn_used_challenges": "Verbrauchte WebAuthn-Challenges"}
 
 # Words never replaced, even if a name happens to be one of them
 COMMON_WORDS = {"admin", "administrator", "administrators", "administratoren", "test", "user", "users", "system",

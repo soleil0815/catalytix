@@ -8,7 +8,7 @@ from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, 
                    url_for)
 from flask_login import current_user, login_required, login_user
 
-from .. import lockout, twofa
+from .. import lockout, sessions, twofa
 from ..i18n import _
 from ..models import User, WebAuthnCredential, db, get_setting
 from . import form_str, safe_next
@@ -18,6 +18,8 @@ bp = Blueprint("security", __name__)
 log = logging.getLogger(__name__)
 
 PENDING_TTL = 300  # seconds for the second step
+RECENT_AUTH = 600  # managing sign-in factors: password or second factor confirmed at most this long ago (3.6.0)
+AUTH_AT_KEY = "auth_at"   # time of the last sign-in or confirmation in this session
 
 
 # ---------------------------------------------------------------- Login
@@ -59,6 +61,7 @@ def _sign_in(user: User, remember: bool, internal: bool) -> None:
     session[autologout.STAY_KEY] = bool(remember) and autologout.remember_allowed(user, internal)
     autologout.apply_cookie_mode(user, internal)
     autologout.touch(force=True)
+    session[AUTH_AT_KEY] = int(time.time())   # password, second factor or passkey: just confirmed
 
 
 def _pending_user() -> User | None:
@@ -106,9 +109,7 @@ def _too_many_mfa_fails(user: User) -> bool:
         if current_user.is_authenticated:
             # Subsequent confirmation (step-up) from a running session: the session ends too,
             # otherwise the counter could be reset over and over by restarting.
-            from flask_login import logout_user
-            session.clear()
-            logout_user()
+            sessions.sign_out()
         log.warning("Too many failed second-factor attempts for %s – sign-in discarded", personal(user.username))
         return True
     return False
@@ -175,6 +176,10 @@ def challenge_key_complete():
     state = session.pop("webauthn_state", None)
     if user is None or state is None:
         return jsonify({"ok": False, "error": _("Anmeldung abgelaufen.")}), 400
+    if not twofa.consume_challenge(state):
+        # 3.6.0: this challenge was already answered – an old copy of the session cookie sent again
+        log.warning("WebAuthn second step of %s refused: challenge already used", personal(user.username))
+        return jsonify({"ok": False, "error": _("Anmeldung abgelaufen.")}), 400
     key = _fail_key(user)
     if _too_many_mfa_fails(user):
         flash(_("Zu viele Fehlversuche beim zweiten Faktor. Bitte melden Sie sich erneut an."), "error")
@@ -232,6 +237,11 @@ def passkey_complete():
     key = _passkey_key()
     if lockout.throttled(key) or lockout.ip_throttled():
         return _passkey_refused(_("Zu viele Fehlversuche. Bitte warten Sie einige Minuten."), 429)
+    if not twofa.consume_challenge(state):
+        # 3.6.0: this challenge was already answered – an old copy of the session cookie sent again
+        log.warning("Passkey sign-in refused: challenge already used")
+        lockout.fail(key, "")
+        return _passkey_refused(_("Anmeldung abgelaufen."))
     payload = request.get_json(force=True, silent=True) or {}
     try:
         user = twofa.passkey_auth_complete(twofa.rp_id_for(request.host), state, payload.get("credential") or {})
@@ -310,16 +320,30 @@ def _render_settings(**extra):
                            totp_broken=twofa.totp_unreadable(current_user),
                            codes_left=twofa.recovery_codes_left(current_user),
                            keys=sorted(current_user.webauthn_credentials, key=lambda c: c.created_at or 0),
-                           stepup_needed=not _may_manage(), **extra)
+                           stepup_needed=not _factor_ok(), confirm_needed=_factor_ok() and not recently_confirmed(),
+                           sessions=sessions.list_for(current_user), **extra)
 
 
-def _may_manage() -> bool:
-    """Only someone who confirmed a second factor in this login – or who has none yet (initial setup) – may
-    add, replace or remove factors or generate new codes.
+def _factor_ok() -> bool:
+    """Second factor confirmed in this login – or none set up yet (initial setup).
 
     Otherwise a session started on the internal network without a second factor could create its own
     factor and use it to sign in from outside."""
     return bool(session.get("mfa_ok")) or not current_user.has_2fa
+
+
+def recently_confirmed() -> bool:
+    """Signed in or confirmed (password or second factor) within the last RECENT_AUTH seconds?"""
+    at = session.get(AUTH_AT_KEY)
+    return isinstance(at, (int, float)) and 0 <= time.time() - at <= RECENT_AUTH
+
+
+def may_manage() -> bool:
+    """May this session add, replace or remove sign-in factors or generate new recovery codes?
+
+    3.6.0: besides the second factor of this login, a recent confirmation is needed – a session left open (up to a
+    week with "stay signed in") or a copied cookie must not be enough to add an own passkey or key."""
+    return _factor_ok() and recently_confirmed()
 
 
 def _stepup_msg() -> str:
@@ -327,21 +351,74 @@ def _stepup_msg() -> str:
              "Wiederherstellungscode) – Sie haben sich in dieser Sitzung ohne ihn angemeldet.")
 
 
+def _confirm_msg() -> str:
+    return _("Bitte bestätigen Sie zuerst noch einmal, dass Sie es sind (Passwort oder zweiter Faktor). Änderungen "
+             "an der Anmeldung sind nur bis 10 Minuten nach einer Bestätigung möglich.")
+
+
+def _refuse_text() -> str:
+    return _stepup_msg() if not _factor_ok() else _confirm_msg()
+
+
 def _refuse_manage():
-    flash(_stepup_msg(), "warning")
+    flash(_refuse_text(), "warning")
     return redirect(url_for("security.settings"))
+
+
+def _ad_password_ok(user: User, password: str) -> bool:
+    """AD account: is the password correct and the account still allowed (and the same person) in AD?"""
+    from ..ldap_auth import LDAPError, authenticate, ldap_enabled
+    from .main import same_person
+    if not ldap_enabled() or not password:
+        return False
+    try:
+        info = authenticate(user.username, password)
+    except LDAPError as exc:
+        log.info("Confirmation of %s with the AD password failed: %s", personal(user.username), exc)
+        return False
+    return info is not None and info.role is not None and same_person(user, info)
 
 
 @bp.route("/profil/sicherheit/bestaetigen", methods=["POST"])
 @login_required
 def stepup():
-    """Request the second factor for the running session after the fact (e.g. after logging in on the internal
-    network without a second factor). Uses the normal login step 2."""
-    if not current_user.has_2fa or session.get("mfa_ok"):
+    """Confirm the running session again: with the password (local or AD) or with the second factor (the normal login
+    step 2). Needed after signing in on the internal network without a second factor, and (3.6.0) for managing
+    sign-in factors more than RECENT_AUTH seconds after the last sign-in or confirmation."""
+    user = current_user._get_current_object()
+    if request.form.get("modus") == "passwort":
+        if not _factor_ok():          # signed in without the second factor: the password alone is not enough
+            return _refuse_manage()
+        key = f"reauth|{user.username.lower()}|{request.remote_addr}"
+        if lockout.throttled(key) or _account_throttled(user):
+            flash(_("Zu viele Fehlversuche. Bitte warten Sie einige Minuten."), "error")
+            return redirect(url_for("security.settings"))
+        password = request.form.get("password") or ""
+        ok = (_ad_password_ok(user, password) if user.auth_source == "ldap"
+              else user.check_password(password))
+        if not ok:
+            lockout.fail(key, user.username)
+            log.info("Confirmation of %s with the password failed", personal(user.username))
+            flash(_("Das Passwort ist falsch."), "error")
+            return redirect(url_for("security.settings"))
+        lockout.clear(key)
+        session[AUTH_AT_KEY] = int(time.time())
+        flash(_("Bestätigt. Sie können die Anmeldung jetzt 10 Minuten lang ändern."), "success")
         return redirect(url_for("security.settings"))
-    session["mfa_pending"] = {"uid": current_user.id, "remember": False, "next": url_for("security.settings"),
-                              "ts": time.time()}
+    if not user.has_2fa:
+        return redirect(url_for("security.settings"))
+    session["mfa_pending"] = {"uid": user.id, "remember": bool(session.get("stay")),
+                              "next": url_for("security.settings"), "ts": time.time()}
     return redirect(url_for("security.challenge"))
+
+
+@bp.route("/profil/sicherheit/sitzung/<int:record_id>/beenden", methods=["POST"])
+@login_required
+def session_end(record_id):
+    """Sign out one other device (list "Angemeldete Geräte")."""
+    if sessions.end_one(current_user._get_current_object(), record_id):
+        flash(_("Das Gerät wurde abgemeldet."), "success")
+    return redirect(url_for("security.settings"))
 
 
 def _last_factor(kind: str, cred_id: int | None = None) -> bool:
@@ -362,10 +439,11 @@ def settings():
 @bp.route("/profil/sicherheit/app/einrichten", methods=["POST"])
 @login_required
 def totp_start():
-    if not _may_manage():
+    if not may_manage():
         return _refuse_manage()
     secret = twofa.new_totp_secret()
     session["totp_setup"] = twofa.encrypt(secret)
+    session["totp_setup_at"] = int(time.time())
     uri = twofa.otpauth_uri(secret, current_user.username)
     return _render_settings(setup_secret=" ".join(secret[i:i + 4] for i in range(0, len(secret), 4)),
                             setup_qr=twofa.qr_svg(uri), setup_uri=uri)
@@ -374,7 +452,10 @@ def totp_start():
 @bp.route("/profil/sicherheit/app/bestaetigen", methods=["POST"])
 @login_required
 def totp_confirm():
-    if not _may_manage():
+    # allowed when the setup was started with a recent confirmation (typing the code may take a moment)
+    started = session.get("totp_setup_at")
+    started_ok = isinstance(started, int) and 0 <= time.time() - started <= RECENT_AUTH
+    if not (may_manage() or (_factor_ok() and started_ok)):
         return _refuse_manage()
     enc = session.get("totp_setup")
     secret = twofa.decrypt(enc) if enc else ""
@@ -388,6 +469,7 @@ def totp_confirm():
         return _render_settings(setup_secret=" ".join(secret[i:i + 4] for i in range(0, len(secret), 4)),
                                 setup_qr=twofa.qr_svg(uri), setup_uri=uri)
     session.pop("totp_setup", None)
+    session.pop("totp_setup_at", None)
     current_user.totp_secret = twofa.encrypt(secret)
     current_user.totp_enabled = True
     current_user.totp_last_step = step
@@ -402,7 +484,7 @@ def totp_confirm():
 @bp.route("/profil/sicherheit/app/entfernen", methods=["POST"])
 @login_required
 def totp_disable():
-    if not _may_manage():
+    if not may_manage():
         return _refuse_manage()
     if _last_factor("totp"):
         flash(_("Ein zweiter Faktor ist Pflicht. Richten Sie zuerst einen Sicherheitsschlüssel ein."), "error")
@@ -421,7 +503,7 @@ def totp_disable():
 def recovery_regenerate():
     if not current_user.has_2fa:
         abort(400)
-    if not _may_manage():
+    if not may_manage():
         return _refuse_manage()
     codes = twofa.new_recovery_codes(current_user)
     flash(_("Neue Wiederherstellungscodes erzeugt – die alten sind ungültig."), "success")
@@ -431,34 +513,41 @@ def recovery_regenerate():
 @bp.route("/profil/sicherheit/schluessel/start", methods=["POST"])
 @login_required
 def key_begin():
-    if not _may_manage():
-        return jsonify({"ok": False, "error": _stepup_msg()}), 403
+    if not may_manage():
+        return jsonify({"ok": False, "error": _refuse_text()}), 403
     payload = request.get_json(force=True, silent=True) or {}
     passkey = bool(payload.get("passkey")) and twofa.passkey_enabled()
     options, state = twofa.webauthn_register_begin(current_user, twofa.rp_id_for(request.host), passkey=passkey)
     session["webauthn_reg_state"] = state
     session["webauthn_reg_passkey"] = passkey
+    session["webauthn_reg_ts"] = time.time()
     return jsonify({"ok": True, "options": options})
 
 
 @bp.route("/profil/sicherheit/schluessel/speichern", methods=["POST"])
 @login_required
 def key_complete():
-    if not _may_manage():
-        session.pop("webauthn_reg_state", None)
-        return jsonify({"ok": False, "error": _stepup_msg()}), 403
     state = session.pop("webauthn_reg_state", None)
     passkey = bool(session.pop("webauthn_reg_passkey", False))   # decided at the start, not by the browser
-    payload = request.get_json(force=True) or {}
-    if state is None:
+    started = session.pop("webauthn_reg_ts", 0)
+    if not _factor_ok():
+        return jsonify({"ok": False, "error": _stepup_msg()}), 403
+    payload = request.get_json(force=True, silent=True) or {}
+    # The start (key_begin) needed a recent confirmation; the registration must follow within PENDING_TTL and its
+    # challenge counts only once (3.6.0: not again from an old copy of the session cookie)
+    if (state is None or not isinstance(started, (int, float)) or not 0 <= time.time() - started <= PENDING_TTL
+            or not twofa.consume_challenge(state)):
         return jsonify({"ok": False, "error": _("Registrierung abgelaufen.")}), 400
     try:
         twofa.webauthn_register_complete(current_user, twofa.rp_id_for(request.host), state,
                                          payload.get("credential") or {}, str(payload.get("name") or ""),
                                          passkey=passkey)
-    except Exception as exc:  # noqa: BLE001
-        log.info("WebAuthn registration failed: %s", exc)
-        return jsonify({"ok": False, "error": _("Schlüssel konnte nicht registriert werden ({error}).", error=str(exc))}), 400
+    except Exception as exc:  # noqa: BLE001 – details only in the log, never to the browser
+        db.session.rollback()
+        log.info("WebAuthn registration of %s failed: %s: %s", personal(current_user.username),
+                 type(exc).__name__, str(exc)[:200])
+        return jsonify({"ok": False, "error": _("Der Schlüssel konnte nicht registriert werden. Bitte versuchen Sie "
+                                                "es noch einmal.")}), 400
     session.pop("mfa_setup", None)
     session["mfa_ok"] = True   # the new key was just used
     first = not twofa.recovery_codes_left(current_user)
@@ -476,7 +565,7 @@ def key_delete(cred_id):
     cred = db.session.get(WebAuthnCredential, cred_id)
     if cred is None or cred.user_id != current_user.id:
         abort(404)
-    if not _may_manage():
+    if not may_manage():
         return _refuse_manage()
     if _last_factor("key", cred.id):
         flash(_("Ein zweiter Faktor ist Pflicht. Das ist Ihr letzter – richten Sie zuerst einen anderen ein."), "error")
@@ -493,7 +582,6 @@ def enforce_setup():
     """Users who need 2FA per policy must set it up before they can continue.
 
     Also: a session started on the internal network without a second factor is not valid from outside."""
-    from flask_login import logout_user
     from .. import netzone
     if not current_user.is_authenticated or request.endpoint == "static":
         return None
@@ -501,8 +589,7 @@ def enforce_setup():
     if session.get("mfa_skipped") and not internal and twofa.needed_outside(current_user):
         log.info("Session of %s without second factor (started internally) used from outside – sign in again",
                  personal(current_user.username))
-        session.clear()     # first – logout_user() records in it that the remember cookie is to be deleted
-        logout_user()
+        sessions.sign_out()
         if request.path.startswith("/api/"):
             return jsonify({"ok": False, "error": _("Bitte neu anmelden.")}), 401
         flash(_("Für den Zugriff von außen ist eine neue Anmeldung mit zweitem Faktor nötig."), "warning")
@@ -510,7 +597,7 @@ def enforce_setup():
     if not twofa.must_set_up(current_user, internal):
         return None
     allowed = {"static", "main.logout", "main.set_language", "help.index", "security.settings", "security.totp_start", "security.totp_confirm",
-               "security.key_begin", "security.key_complete"}
+               "security.key_begin", "security.key_complete", "security.stepup"}
     if request.endpoint in allowed:
         return None
     if request.path.startswith("/api/"):

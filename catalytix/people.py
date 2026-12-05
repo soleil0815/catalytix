@@ -649,7 +649,7 @@ def _sync_accounts(people, uncertain, started) -> dict:
     for u in gone:
         u.active = False
         u.ldap_gone_at = started
-        u.auth_epoch = (u.auth_epoch or 0) + 1     # end running sessions
+        u.end_all_sessions()     # end running sessions
         log.info("AD account %s locked: disabled, deleted or no longer entitled in AD", personal(u.username))
     if to_retire and allow_rename:
         # renames that previously failed on the name of a now-retired account: catch up right away

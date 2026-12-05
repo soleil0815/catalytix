@@ -1,6 +1,7 @@
 """3.3.0: sign-in with a passkey (no user name, no password, no second step) – off by default; AD accounts are
 checked live in AD through the service account on every passkey sign-in."""
 import os
+import secrets
 import sys
 import tempfile
 import unittest
@@ -27,7 +28,7 @@ class PasskeyBase(BaseCase):
 
     def passkey_sign_in(self, user, **extra):
         """Start + finish with the WebAuthn check mocked: returns the response of /login/passkey/pruefen."""
-        with mock.patch.object(twofa, "passkey_auth_begin", return_value=({"publicKey": {}}, {"s": 1})):
+        with mock.patch.object(twofa, "passkey_auth_begin", return_value=({"publicKey": {}}, {"challenge": secrets.token_urlsafe(16)})):
             r = self.c.post("/login/passkey/start", json={})
         self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
         with mock.patch.object(twofa, "passkey_auth_complete", return_value=user):
@@ -103,7 +104,7 @@ class LocalSignInTests(PasskeyBase):
         self.assertFalse(self.signed_in())
 
     def test_verification_error_refused_without_details(self):
-        with mock.patch.object(twofa, "passkey_auth_begin", return_value=({}, {"s": 1})):
+        with mock.patch.object(twofa, "passkey_auth_begin", return_value=({}, {"challenge": secrets.token_urlsafe(16)})):
             self.c.post("/login/passkey/start", json={})
         with mock.patch.object(twofa, "passkey_auth_complete", side_effect=ValueError("secret detail")):
             r = self.c.post("/login/passkey/pruefen", json={"credential": {}})
@@ -133,7 +134,7 @@ class LocalSignInTests(PasskeyBase):
     def test_throttled_after_many_failures(self):
         codes = []
         for _ in range(lockout.MAX_FAILS + 2):
-            with mock.patch.object(twofa, "passkey_auth_begin", return_value=({}, {"s": 1})):
+            with mock.patch.object(twofa, "passkey_auth_begin", return_value=({}, {"challenge": secrets.token_urlsafe(16)})):
                 start = self.c.post("/login/passkey/start", json={})
             codes.append(start.status_code)
             if start.status_code != 200:
@@ -265,7 +266,7 @@ class RegistrationTests(PasskeyBase):
         self.login("admin")
 
     def start(self):
-        with mock.patch.object(twofa, "webauthn_register_begin", return_value=({}, {"s": 1})) as begin:
+        with mock.patch.object(twofa, "webauthn_register_begin", return_value=({}, {"challenge": secrets.token_urlsafe(16)})) as begin:
             self.c.post("/profil/sicherheit/schluessel/start", json={"passkey": True})
         return begin.call_args.kwargs.get("passkey")
 

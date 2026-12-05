@@ -28,7 +28,7 @@
     {% for u in users %}
     <tr {% if not u.active and not u.pending_approval %}style="opacity:.55"{% endif %}>
       <td><div class="cell-user"><span class="avatar">{{ u.initials }}</span>
-        <div><b>{{ u.name }}</b>{% if u.pending_approval %} <span class="badge warn">{{ _("wartet auf Freigabe") }}</span>{% endif %}
+        <div><b><a href="{{ url_for('admin.user_edit', user_id=u.id) }}">{{ u.name }}</a></b>{% if u.pending_approval %} <span class="badge warn">{{ _("wartet auf Freigabe") }}</span>{% endif %}
           {% if not u.email_verified %} <span class="badge">{{ _("E-Mail unbestätigt") }}</span>{% endif %}
           {% if not u.active and not u.pending_approval and u.email_verified %} <span class="badge danger">{% if u.ldap_gone_at %}{{ _("nicht mehr im AD") }}{% else %}{{ _("gesperrt") }}{% endif %}</span>{% endif %}
           {% if u.username|lower in locked %} <a class="badge danger" href="{{ url_for('admin.user_edit', user_id=u.id) }}#anmeldung" title="{{ _('Zu viele Fehlversuche – hier aufheben') }}">{{ _("Anmeldesperre") }}</a>{% endif %}

@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from .i18n import _
 from .models import ROLE_ADMIN, ROLE_LIBRARIAN, ROLE_READER, get_bool, get_int, get_setting
@@ -29,7 +31,7 @@ from .logmark import personal
 # people come up again, but nested resolution costs several queries per person. Only for the search –
 # login and re-checks always query fresh.
 SEARCH_GROUP_TTL = 300
-_search_groups: dict[str, tuple[float, dict]] = {}
+_search_groups: dict[str, tuple[float, dict[str, str]]] = {}
 
 log = logging.getLogger(__name__)
 IN_CHAIN = "1.2.840.113556.1.4.1941"
@@ -56,20 +58,20 @@ class LDAPUser:
     groups: list[str] = field(default_factory=list)
     role: str | None = None
     matched_rule: str = ""
-    group_info: dict = field(default_factory=dict)  # DN -> 'direkt' | 'primär' | 'verschachtelt' (origin)
+    group_info: dict[str, str] = field(default_factory=dict)  # DN -> 'direkt' | 'primär' | 'verschachtelt' (origin)
     guid: str = ""      # objectGUID (AD) or entryUUID – stays the same when renamed or moved
 
 
-class ScanResult(list):
+class ScanResult(list[tuple[LDAPUser, str, bool]]):
     """Result of scan_people: (LDAPUser, group_key, newly_resolved) per person, plus .uncertain:
     (username, guid) of the people whose groups could not be determined reliably."""
 
-    def __init__(self, *a):
+    def __init__(self, *a: Any) -> None:
         super().__init__(*a)
         self.uncertain: list[tuple[str, str]] = []
 
 
-def entry_guid(entry: dict) -> str:
+def entry_guid(entry: dict[str, Any]) -> str:
     """Stable identifier of an entry: objectGUID (AD) or entryUUID (OpenLDAP), otherwise empty."""
     raw = (entry.get("raw_attributes") or {})
     g = raw.get("objectGUID") or []
@@ -130,7 +132,7 @@ def rule_matches(rule: str, user_dn: str, group_dns: set[str]) -> bool:
     if not rule:
         return False
     if is_group_name(rule):
-        def norm(x):  # same normalization as for DNs (whitespace around commas)
+        def norm(x: str) -> str:  # same normalization as for DNs (whitespace around commas)
             return re.sub(r"\s*,\s*", ",", x).lower()
         name = norm(rule)
         return any(norm(group_cn(g)) == name for g in group_dns)
@@ -145,11 +147,12 @@ def rule_matches(rule: str, user_dn: str, group_dns: set[str]) -> bool:
     return bool(rr) and len(ur) >= len(rr) and ur[-len(rr):] == rr
 
 
-def resolve_role(user_dn: str, groups: list[str], cfg: dict | None = None) -> tuple[str | None, str]:
+def resolve_role(user_dn: str, groups: list[str], cfg: dict[str, Any] | None = None) -> tuple[str | None, str]:
     cfg = cfg or {}
     gset = {normalize_dn(g) for g in groups}
-    def rules(key):
-        return cfg[key] if key in cfg else get_setting(key)
+    def rules(key: str) -> str:
+        text: str = cfg[key] if key in cfg else get_setting(key)
+        return text
 
     checks = (
         (ROLE_ADMIN, rules("ldap_admin_rules")),
@@ -165,12 +168,13 @@ def resolve_role(user_dn: str, groups: list[str], cfg: dict | None = None) -> tu
 
 def escape_filter(value: str) -> str:
     from ldap3.utils.conv import escape_filter_chars
-    return escape_filter_chars(value)
+    escaped: str = escape_filter_chars(value)
+    return escaped
 
 
 class Directory:
-    def __init__(self, cfg: dict | None = None):
-        def s(key):
+    def __init__(self, cfg: dict[str, Any] | None = None) -> None:
+        def s(key: str) -> Any:
             return cfg[key] if cfg and key in cfg else get_setting(key)
 
         self.cfg = cfg or {}
@@ -197,7 +201,7 @@ class Directory:
             raise LDAPError(_("Keine Basis-DN konfiguriert."))
 
     # ---------------------------------------------------------------- Connection
-    def _server_pool(self):
+    def _server_pool(self) -> Any:
         from ldap3 import FIRST, Server, ServerPool
 
         from .ldap_tls import make_tls
@@ -212,7 +216,7 @@ class Directory:
                                   connect_timeout=self.timeout))
         return ServerPool(servers, FIRST, active=1, exhaust=True) if len(servers) > 1 else servers[0]
 
-    def connect(self, user: str, password: str):
+    def connect(self, user: str, password: str) -> Any:
         from ldap3 import Connection
         from ldap3.core.exceptions import LDAPException
 
@@ -246,7 +250,7 @@ class Directory:
                                   "Unter „TLS-Zertifikat“ auf „Zertifikat vom DC abrufen“ klicken und bestätigen.")) from exc
             raise LDAPError(_("LDAP-Fehler: {error}", error=exc)) from exc
 
-    def service_connection(self, username: str | None = None, password: str | None = None):
+    def service_connection(self, username: str | None = None, password: str | None = None) -> Any:
         if self.bind_dn:
             return self.connect(self.bind_dn, self.bind_password)
         if username and password:
@@ -256,7 +260,7 @@ class Directory:
         raise LDAPError(_("Weder Dienstkonto (Bind-DN) noch UPN-Suffix für direkten Bind konfiguriert."))
 
     # ---------------------------------------------------------------- Search
-    def find_user(self, conn, username: str) -> dict:
+    def find_user(self, conn: Any, username: str) -> dict[str, Any]:
         from ldap3 import SUBTREE
 
         flt = f"({self.user_attr}={escape_filter(username)})"
@@ -271,7 +275,8 @@ class Directory:
             raise LDAPUserNotFound(_("Benutzer '{username}' nicht unterhalb von {base} gefunden.", username=username, base=self.base_dn))
         if len(entries) > 1:
             raise LDAPAmbiguous(_("Benutzername '{username}' ist nicht eindeutig.", username=username))
-        return entries[0]
+        entry: dict[str, Any] = entries[0]
+        return entry
 
     # ---------------------------------------------------------------- Groups
     def group_base(self, user_dn: str = "") -> str:
@@ -284,7 +289,7 @@ class Directory:
                 return m.group(1)
         return self.base_dn
 
-    def _search_dns(self, conn, base: str, flt: str) -> list[str]:
+    def _search_dns(self, conn: Any, base: str, flt: str) -> list[str]:
         from ldap3 import SUBTREE
         found = conn.search(base, flt, SUBTREE, attributes=["1.1"])
         self._check_transient(conn)       # also on a partial result (ldap3 still reports True then)
@@ -298,7 +303,7 @@ class Directory:
     TRANSIENT_RESULTS = {3, 4, 11, 51, 52, 80}
     strict = False
 
-    def _check_transient(self, conn) -> None:
+    def _check_transient(self, conn: Any) -> None:
         if not self.strict:
             return
         result = getattr(conn, "result", None) or {}
@@ -306,14 +311,14 @@ class Directory:
         if code in self.TRANSIENT_RESULTS:
             raise LDAPError(_("Verzeichnisabfrage unvollständig ({desc}).", desc=result.get("description") or code))
 
-    def _sids_to_dns(self, conn, base: str, sids: list[bytes]) -> list[str]:
-        dns = []
+    def _sids_to_dns(self, conn: Any, base: str, sids: list[bytes]) -> list[str]:
+        dns: list[str] = []
         for i in range(0, len(sids), 40):
             part = "".join(f"(objectSid={_escape_bytes(sid)})" for sid in sids[i:i + 40])
             dns += self._search_dns(conn, base, f"(|{part})")
         return dns
 
-    def user_groups(self, conn, user_dn: str, username: str, entry: dict) -> dict[str, str]:
+    def user_groups(self, conn: Any, user_dn: str, username: str, entry: dict[str, Any]) -> dict[str, str]:
         """All groups of a user as {DN: origin}.
 
         Origin: 'direkt' (memberOf), 'primär' (primaryGroupID, e.g. Domain Users –
@@ -327,7 +332,7 @@ class Directory:
         base = self.group_base(user_dn)
         found: dict[str, str] = {}
 
-        def add(dns, source):
+        def add(dns: Iterable[str], source: str) -> None:
             for dn in dns:
                 key = normalize_dn(dn)
                 # do not overwrite a better (more direct) origin
@@ -383,7 +388,7 @@ class Directory:
                     queue = nxt
         return found
 
-    def list_groups(self, query: str = "", limit: int = 1000) -> list[dict]:
+    def list_groups(self, query: str = "", limit: int = 1000) -> list[dict[str, str]]:
         """Groups from the directory for selection in the UI."""
         from ldap3 import SUBTREE
 
@@ -397,7 +402,7 @@ class Directory:
             entries = conn.extend.standard.paged_search(self.group_base(), flt, SUBTREE,
                                                         attributes=["cn", "description"],
                                                         paged_size=500, generator=True)
-            groups = []
+            groups: list[dict[str, str]] = []
             for e in entries:
                 if e.get("type") != "searchResEntry":
                     continue
@@ -480,7 +485,8 @@ class Directory:
                         display_name=display, email=_first(attrs.get("mail")) or "",
                         groups=groups, role=role, matched_rule=rule, group_info=group_info, guid=entry_guid(entry))
 
-    def _user_from_entry(self, conn, entry: dict, username: str, cached_groups: bool = False) -> "LDAPUser | None":
+    def _user_from_entry(self, conn: Any, entry: dict[str, Any], username: str,
+                         cached_groups: bool = False) -> "LDAPUser | None":
         """Directory entry → LDAPUser with groups and role; None for an account disabled in AD.
 
         cached_groups=True (suggestion search only): reuse groups for up to SEARCH_GROUP_TTL seconds."""
@@ -561,7 +567,7 @@ class Directory:
                 pass
 
     @staticmethod
-    def _locked_out(conn, dn: str) -> bool:
+    def _locked_out(conn: Any, dn: str) -> bool:
         """Locked out in AD? Constructed attribute – read with a base search on the account itself."""
         from ldap3 import BASE
         if not dn:
@@ -619,7 +625,8 @@ class Directory:
                 pass
         return sorted(found, key=lambda u: (u.display_name or u.username).lower())
 
-    def scan_people(self, reuse=None, page_size: int = 500, progress=None):
+    def scan_people(self, reuse: Callable[[str, str], list[str] | None] | None = None, page_size: int = 500,
+                    progress: Callable[[int, int], object] | None = None) -> ScanResult:
         """All active people who may use Catalytix according to the role rules – for the search cache.
 
         reuse(dn, group_key) returns still-valid group DNs from the cache (or None → resolve again).
@@ -663,7 +670,7 @@ class Directory:
                 groups = reuse(entry["dn"], key) if reuse else None
                 fresh = groups is None
                 try:
-                    if fresh:
+                    if groups is None:      # same as fresh
                         info = self._user_from_entry(conn, entry, "")
                     else:
                         info = self._user_from_known_groups(entry, groups)
@@ -720,7 +727,7 @@ class Directory:
             except Exception:  # noqa: BLE001
                 pass
 
-    def _user_from_known_groups(self, entry: dict, groups: list[str]) -> "LDAPUser | None":
+    def _user_from_known_groups(self, entry: dict[str, Any], groups: list[str]) -> "LDAPUser | None":
         """Like _user_from_entry, but with already known groups (no further queries)."""
         attrs = entry.get("attributes", {}) or {}
         if _disabled(attrs):
@@ -742,7 +749,7 @@ class Directory:
         return _("Verbindung erfolgreich. Angemeldet als {who}. Basis-DN ist erreichbar.", who=who or self.bind_dn)
 
 
-def _as_list(v):
+def _as_list(v: Any) -> Sequence[Any]:
     if v is None:
         return []
     if isinstance(v, (list, tuple)):
@@ -758,7 +765,7 @@ def _escape_bytes(data: bytes) -> str:
 AD_NEVER = 0x7FFFFFFFFFFFFFFF
 
 
-def _expired(value) -> bool:
+def _expired(value: Any) -> bool:
     """accountExpires (AD): expired? 0 and 0x7FFF… mean "never". Depending on schema info, ldap3 returns a number
     (100 ns steps since 1601) or already a datetime."""
     from datetime import datetime, timedelta, timezone
@@ -781,7 +788,7 @@ def _expired(value) -> bool:
     return datetime(1601, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=n // 10) <= datetime.now(timezone.utc)
 
 
-def _disabled(attrs: dict) -> bool:
+def _disabled(attrs: dict[str, Any]) -> bool:
     """Disabled in AD (userAccountControl, bit 2) or expired (accountExpires)."""
     try:
         uac = int(_first(attrs.get("userAccountControl")) or 0)
@@ -790,7 +797,7 @@ def _disabled(attrs: dict) -> bool:
     return bool(uac & 2) or _expired(attrs.get("accountExpires"))
 
 
-def _first(v) -> str:
+def _first(v: Any) -> str:
     lst = _as_list(v)
     return str(lst[0]) if lst else ""
 

@@ -58,7 +58,13 @@ def delete_user(user) -> list[int]:
     The caller checks beforehand that no loan is still ongoing; nothing is committed. Returns the books for which
     the account had open reservations – call reservations.promote_after_delete() after the commit so that a
     copy held for the account goes to the next people in the queue."""
+    from sqlalchemy import update
+
     from .models import RES_READY, RES_WAITING, Reservation, User
+    # Write lock before the check (like lock_book): in SQLite the no-op update starts the write transaction, so a
+    # checkout running at the same moment waits instead of slipping a new loan in between check and delete
+    db.session.execute(update(User).where(User.id == user.id).values(id=User.id)
+                       .execution_options(synchronize_session=False))
     if db.session.get_bind().dialect.name != "sqlite":
         db.session.query(User.id).filter(User.id == user.id).with_for_update().first()
     # Check again in SQL (the caller's check used loans loaded earlier): an ongoing loan must never be deleted
@@ -68,13 +74,20 @@ def delete_user(user) -> list[int]:
     books = [b for (b,) in db.session.query(Reservation.book_id).filter(
         Reservation.user_id == user.id, Reservation.status.in_((RES_WAITING, RES_READY)))]
     ids = [i for (i,) in db.session.query(Loan.id).filter(Loan.user_id == user.id)]
+    # E-mail log of this person (subjects contain book titles): deleting an account removes its history at once
+    db.session.query(MailLog).filter((MailLog.user_id == user.id) | MailLog.loan_id.in_(ids)).delete(
+        synchronize_session=False)
     archive_loans(ids)
-    db.session.query(Loan).filter(Loan.user_id == user.id).delete(synchronize_session=False)
+    db.session.query(Loan).filter(Loan.user_id == user.id, Loan.returned_at.isnot(None)).delete(
+        synchronize_session=False)
     # remove already loaded loans from the session – otherwise the ORM still wants to modify them on delete
     for obj in [o for o in db.session.identity_map.values() if isinstance(o, Loan) and o.id in set(ids)]:
         db.session.expunge(obj)
     db.session.expire(user, ["loans"])
     db.session.delete(user)
+    db.session.flush()
+    from .diagnostics import prune_aliases
+    prune_aliases()    # placeholders of the diagnostic package: forget the real name and address too
     return books
 
 
@@ -124,6 +137,9 @@ def run_daily(now: datetime | None = None) -> dict | None:
     if not _claim_today(now.date().isoformat(), key="retention_last_run"):
         return None
     res = run_retention(now)
+    from .diagnostics import prune_aliases
+    prune_aliases()    # people removed from the AD cache or deleted in the meantime
+    db.session.commit()
     set_setting("retention_last_result", f"{now:%d.%m.%Y %H:%M}: {format_result(res)}")
     db.session.commit()
     return res

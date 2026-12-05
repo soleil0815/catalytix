@@ -37,7 +37,8 @@ release_exists() {
 # Highest released version (by version number – not GitHub's "latest" flag, which marks the newest release)
 highest_release() {
     local tags
-    tags="$(gh release list --limit 1000 --json tagName --jq '.[].tagName')" \
+    # Drafts and pre-releases have no tag on main yet – a prepared draft must not block patch day (3.5.3)
+    tags="$(gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')" \
         || fail "GitHub API not reachable" "Could not list the releases."
     # Empty only when there really is no release yet – an unreadable list must never count as "first release"
     # (that would skip the downgrade check for :latest)

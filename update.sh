@@ -43,7 +43,7 @@ ok()   { printf '%s✔ %s%s\n' "$G" "$*" "$N"; }
 warn() { printf '%s! %s%s\n' "$Y" "$*" "$N"; }
 die()  { printf '%s✘ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 
-usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 # ---------------------------------------------------------------- Arguments
 YES=0; MODE=update; VERSION_ARG=""; LOAD=""

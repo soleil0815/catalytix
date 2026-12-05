@@ -34,7 +34,7 @@
     {% if update.latest %}<div class="list-row" style="padding: 4px 0"><span class="muted">{{ _("Neueste Version") }}</span><span class="grow"></span>
       <a href="{{ update.url }}" target="_blank" rel="noopener noreferrer"><b>{{ update.latest }}</b></a>{% if update.newer %}&nbsp;<span class="badge warn">{{ _("neuer") }}</span>{% endif %}</div>{% endif %}
     <div class="list-row" style="padding: 4px 0 10px"><span class="muted">{{ _("Zuletzt geprüft") }}</span><span class="grow"></span>
-      <span>{% if update.checked %}{{ update.checked|replace("T", " ") }}{% else %}{{ _("noch nie") }}{% endif %}</span></div>
+      <span>{% if update.checked %}{{ update.checked|datetime }}{% else %}{{ _("noch nie") }}{% endif %}</span></div>
     {% if update.ok == false %}
     {% set reasons = {"timeout": _("GitHub hat nicht rechtzeitig geantwortet."),
                       "connection": _("GitHub nicht erreichbar – hat der Server Zugang ins Internet (ggf. über einen Proxy, HTTPS_PROXY)?"),
@@ -45,7 +45,7 @@
     {% endif %}
     <form method="post" action="{{ url_for('admin.update_check_now') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn sm">{{ icon("search") }} {{ _("Jetzt prüfen") }}</button>
+      <button class="btn sm">{{ icon("search") }} {{ _p("update", "Jetzt prüfen") }}</button>
     </form>
   </section>
 

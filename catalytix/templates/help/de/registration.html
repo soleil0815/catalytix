@@ -8,7 +8,7 @@ Aktuell: <b>{% if f.registration_mode == "approval" %}erlaubt – Freigabe durch
 <p><b>Optionen:</b></p>
 <ul>
   <li><span class="ui">E-Mail-Adresse bestätigen lassen</span> – Link per Mail, 48 Stunden gültig.{% if f.registration_verify and not f.mail_on %} <b>Achtung:</b> Der E-Mail-Versand ist nicht aktiv, die Bestätigung greift deshalb gerade nicht.{% endif %}</li>
-  <li><span class="ui">Administratoren per E-Mail informieren</span> bei jeder neuen Registrierung.</li>
+  <li><span class="ui">Administratoren per E-Mail über neue Registrierungen informieren</span>.</li>
   <li><span class="ui">Nur diese E-Mail-Domains zulassen</span>, z. B. <code>schule.de</code> (Subdomains eingeschlossen).</li>
   <li><span class="ui">Gruppe für neue Leser</span> – sonst sehen sie nur allgemeine Bücher.</li>
   <li>Ist unter <span class="ui">Rechtliches</span> eine Datenschutzerklärung hinterlegt, muss sie bestätigt werden.{% if not f.privacy_set %} Derzeit ist keine hinterlegt.{% endif %}</li>

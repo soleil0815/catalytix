@@ -14,9 +14,12 @@ so that concurrent returns, loans and reservations don't get in each other's way
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
+from typing import Any, cast
 
 from sqlalchemy import func, update
+from sqlalchemy.engine import CursorResult
 
 from .i18n import _
 from .models import (RES_CANCELLED, RES_DONE, RES_EXPIRED, RES_READY, RES_WAITING, Book, Loan, Reservation, User,
@@ -33,7 +36,7 @@ def hold_days() -> int:
     return max(1, min(get_int("reservation_hold_days", 7), 60))
 
 
-def open_for(user, book) -> Reservation | None:
+def open_for(user: object, book: Book) -> Reservation | None:
     uid = getattr(user, "id", None)
     return next((r for r in book.reservations if r.user_id == uid and r.is_open), None)
 
@@ -67,7 +70,7 @@ def reserve(book: Book, user: User) -> tuple[bool, str]:
         return False, _("Vormerkungen sind nicht eingeschaltet.")
     if not book.lendable:
         return False, _("„{title}“ gehört zum Präsenzbestand (Gruppe „{group}“) und wird nicht verliehen.",
-                        title=book.title, group=book.group.name)
+                        title=book.title, group=book.group.name if book.group else "")
     if not user.active:
         return False, _("{name} ist gesperrt.", name=user.name)
     if not user.can_borrow(book):
@@ -103,9 +106,9 @@ def reserve(book: Book, user: User) -> tuple[bool, str]:
 
 def _close(res: Reservation, status: str) -> bool:
     """Close the reservation if it is still open. Returns True if this request closed it."""
-    done = db.session.execute(
+    done = cast(CursorResult[Any], db.session.execute(
         update(Reservation).where(Reservation.id == res.id, Reservation.status.in_((RES_WAITING, RES_READY)))
-        .values(status=status, closed_at=datetime.now()).execution_options(synchronize_session=False))
+        .values(status=status, closed_at=datetime.now()).execution_options(synchronize_session=False)))
     return done.rowcount == 1
 
 
@@ -176,7 +179,7 @@ def promote(book_id: int) -> list[Reservation]:
     _lock(book_id)
     _drop_invalid(book_id)
     free = _free_copies(book_id)
-    readied = []
+    readied: list[Reservation] = []
     if free > 0:
         waiting = (Reservation.query.filter(Reservation.book_id == book_id, Reservation.status == RES_WAITING)
                    .order_by(Reservation.created_at, Reservation.id).all())
@@ -229,7 +232,7 @@ def expire_due(today: date | None = None) -> int:
     return len(books)
 
 
-def revalidate(user_ids=None) -> set[int]:
+def revalidate(user_ids: Iterable[int | None] | None = None) -> set[int]:
     """Check open reservations that no longer apply (account locked, group left – also through the
     AD sync –, book moved or reference-only stock) and move the next person up.
     Runs regularly in the background and immediately after changes by admins. Returns the affected books."""
@@ -247,7 +250,7 @@ def revalidate(user_ids=None) -> set[int]:
     return books
 
 
-def promote_after_delete(book_ids) -> None:
+def promote_after_delete(book_ids: Iterable[int]) -> None:
     """After deleting an account: assign its held copies to the next people."""
     for book_id in set(book_ids):
         promote(book_id)
@@ -256,27 +259,30 @@ def promote_after_delete(book_ids) -> None:
 def cancel_for_group(group_id: int) -> int:
     """Group becomes reference-only stock: end open reservations of its books (no commit – the caller saves)."""
     ids = db.session.query(Book.id).filter(Book.group_id == group_id)
-    n = db.session.execute(
+    n = cast(CursorResult[Any], db.session.execute(
         update(Reservation).where(Reservation.book_id.in_(ids), Reservation.status.in_((RES_WAITING, RES_READY)))
-        .values(status=RES_CANCELLED, closed_at=datetime.now()).execution_options(synchronize_session=False))
+        .values(status=RES_CANCELLED, closed_at=datetime.now()).execution_options(synchronize_session=False)))
     return n.rowcount or 0
 
 
 def cancel_all() -> int:
     """When switching off: end all open reservations (otherwise copies would stay held)."""
-    n = db.session.execute(
+    n = cast(CursorResult[Any], db.session.execute(
         update(Reservation).where(Reservation.status.in_((RES_WAITING, RES_READY)))
-        .values(status=RES_CANCELLED, closed_at=datetime.now()).execution_options(synchronize_session=False))
+        .values(status=RES_CANCELLED, closed_at=datetime.now()).execution_options(synchronize_session=False)))
     db.session.commit()
     return n.rowcount or 0
 
 
-def ready_for(user) -> list[Reservation]:
-    return (Reservation.query.filter(Reservation.user_id == user.id, Reservation.status == RES_READY)
-            .order_by(Reservation.hold_until).all())
+def ready_for(user: User) -> list[Reservation]:
+    found: list[Reservation] = (
+        Reservation.query.filter(Reservation.user_id == user.id, Reservation.status == RES_READY)
+        .order_by(Reservation.hold_until).all())
+    return found
 
 
-def open_of(user) -> list[Reservation]:
-    return (Reservation.query.filter(Reservation.user_id == user.id,
-                                     Reservation.status.in_((RES_WAITING, RES_READY)))
-            .order_by(Reservation.created_at).all())
+def open_of(user: User) -> list[Reservation]:
+    found: list[Reservation] = (
+        Reservation.query.filter(Reservation.user_id == user.id, Reservation.status.in_((RES_WAITING, RES_READY)))
+        .order_by(Reservation.created_at).all())
+    return found

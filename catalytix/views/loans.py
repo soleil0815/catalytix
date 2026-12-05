@@ -325,6 +325,7 @@ def desk():
     code = (request.values.get("code") or "").strip()
     user_q = (request.values.get("benutzer") or "").strip()[:200]
     borrower = None      # User or people.Candidate (AD person, not yet created)
+    hits: list[User] = []
     if user_q:
         borrower = people.find(user_q)
         if borrower is None:
@@ -333,8 +334,10 @@ def desk():
                                      or_(User.display_name.ilike(like, escape="\\"),
                                          User.username.ilike(like, escape="\\"))).limit(2).all()
             borrower = hits[0] if len(hits) == 1 else None
-        if borrower is None:
-            flash(_("Benutzer „{query}“ nicht eindeutig gefunden.", query=user_q), "error")
+        if borrower is None and len(hits) > 1:
+            flash(_("Mehrere Personen passen zu „{query}“ – bitte aus der Liste auswählen.", query=user_q), "error")
+        elif borrower is None:
+            flash(_("Niemand gefunden zu „{query}“. Bitte Namen oder Benutzernamen prüfen.", query=user_q), "error")
 
     books, loans = [], []
     code_flashed = False

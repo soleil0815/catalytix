@@ -50,9 +50,9 @@ Hilfreich in der Meldung:
   Passwörter,
 - wichtige Einstellungen (Active Directory, Reverse-Proxy, Zwei-Faktor-Regeln), falls sie eine Rolle spielen.
 
-Wie es weitergeht: Du bekommst so bald wie möglich eine Antwort. Bestätigte Lücken werden in einer neuen Version
-behoben; die Korrektur steht im CHANGELOG, auf Wunsch mit deinem Namen. Bitte gib uns angemessen Zeit, die Korrektur
-zu veröffentlichen, bevor du Einzelheiten bekannt machst.
+Wie es weitergeht: Sie bekommen so bald wie möglich eine Antwort. Bestätigte Lücken werden in einer neuen Version
+behoben; die Korrektur steht im CHANGELOG, auf Wunsch mit Ihrem Namen. Bitte geben Sie uns angemessen Zeit, die
+Korrektur zu veröffentlichen, bevor Sie Einzelheiten bekannt machen.
 
 ### Unterstützte Versionen
 Korrekturen gibt es nur für die **neueste Version** (Image-Tag `latest`) samt ihren monatlichen Sicherheitsupdates am Patchday

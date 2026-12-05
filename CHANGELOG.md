@@ -3,6 +3,49 @@
 Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. English version:
 [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 3.5.3 – 05.12.2026
+Code-Audit Dezember 2026.
+
+**Sicherheit**
+- **Sitzung eines gelöschten Kontos galt für ein neues Konto:** SQLite vergibt die Nummer des zuletzt angelegten
+  Kontos nach dem Löschen neu. Eine noch offene Anmeldung des gelöschten Kontos galt dann für das nächste neue Konto –
+  im ungünstigsten Fall für einen neuen Administrator. Neue Konten starten jetzt mit einer zufälligen
+  Sitzungsgeneration; alte Sitzungen passen nie.
+- **Gelöschte Gruppe als Gruppe für neue Leser:** Wurde die Gruppe für die Selbstregistrierung gelöscht und danach
+  eine neue Gruppe angelegt, konnte diese dieselbe Nummer bekommen – Selbstregistrierte landeten dann in ihr. Das
+  Löschen der Gruppe setzt die Einstellung jetzt zurück.
+- **Wiederherstellen einer Sicherung** beendet jetzt alle Anmeldungen. Vorher galten nach der Rücksicherung wieder
+  Sitzungen, die nach der Sicherung beendet worden waren (Abmelden überall, Passwortwechsel).
+- **Löschen eines Kontos** entfernt jetzt auch seine Einträge im E-Mail-Protokoll (Betreff mit Buchtitel) und den
+  echten Namen bzw. die Adresse hinter seinen Platzhaltern im Diagnosepaket. Platzhalter von Personen, die es nicht
+  mehr gibt (z. B. aus dem AD-Cache entfernt), werden täglich bereinigt; der Platzhalter selbst wird nie neu vergeben.
+
+**Behoben**
+- Ein neues Passwort, das ein Admin im Benutzerformular setzt, hebt jetzt auch eine Anmeldesperre auf (wie schon
+  `reset-password`).
+- Löschen eines Kontos genau während einer Ausleihe an dieselbe Person konnte bei SQLite die neue Ausleihe still
+  mitlöschen. Jetzt wartet die Ausleihe, und offene Ausleihen werden nie mitgelöscht.
+- Englische Oberfläche: Der Knopf zur Versionsprüfung hieß „Review now“ statt „Check now“; „Zuletzt geprüft“ zeigt
+  das Datum im Format der Sprache.
+
+**Verbessert (Bedienung)**
+- Theke auf dem Handy: Treffer und offene Ausleihen sind lesbar, der Knopf rutscht unter den Titel statt den Titel
+  auf einen Buchstaben je Zeile zu quetschen.
+- Formulare werden bei Doppelklick nur einmal abgeschickt (z. B. neues Buch, Sicherung, AD-Test).
+- Abschalten von „Vormerken“ fragt vorher nach, weil es alle offenen Vormerkungen löscht.
+- Neuer Benutzer / neue Gruppe: Nach einem Fehler (z. B. Name vergeben) bleiben die Eingaben erhalten.
+- Theke: „Niemand gefunden“ und „Mehrere Personen passen“ sind jetzt verschiedene Meldungen.
+- Benutzerliste: Der Name führt direkt zum Bearbeiten. Link „Zum Inhalt springen“ für die Tastatur.
+  Hinweis „mind. 10 Zeichen“ beim Passwort eines neuen Benutzers.
+
+**Intern**
+- Typprüfung (mypy) jetzt auch streng für `twofa.py`, `ldap_auth.py` und `reservations.py`.
+- ZAP-Scan: Fehlalarme mit Begründung in `.zap/rules.tsv`; der Workflow läuft mit `bash`/`pipefail`.
+- Sicherheitsupdate: Entwürfe von Releases zählen nicht mehr als „höchste Version“. `update.sh --help` zeigt keinen
+  Code mehr.
+- Hilfe, Handbuch und README: sieben Reiter in den Einstellungen (Wartung), englische Menünamen, Datenschutzhinweis
+  zu den Platzhaltern.
+
 ## 3.5.2 – 25.11.2026
 **Behoben**
 - **Sicherungen vor einem Update blieben unbegrenzt:** Die drei neuesten Sicherungen „vor Update auf X.Y.Z“ zählten

@@ -1,4 +1,4 @@
-<p><span class="ui">Administration → Settings</span> controls how the library works. The page has six tabs; each has its own <span class="ui">Save</span> button at the bottom and saves only its own fields.</p>
+<p><span class="ui">Administration → Settings</span> controls how the library works. The page has seven tabs; each has its own <span class="ui">Save</span> button at the bottom and saves only its own fields.</p>
 <h3>General</h3>
 <ul>
   <li><span class="ui">Library name</span> (shown everywhere instead of a product name), <span class="ui">Default language</span> (currently {{ f.languages.get(f.default_language, f.default_language) }}) – used for visitors whose browser prefers neither German nor English, and for emails to users who have not chosen a language.</li>
@@ -28,6 +28,10 @@
 <h3>Privacy</h3>
 <ul>
   <li><b>Legal notice and privacy policy:</b> addresses of the <span class="ui">Legal notice</span> and <span class="ui">Privacy policy</span>. The links appear on the sign-in page, in the sidebar and in every email.</li>
-  <li><span class="ui">Maintenance</span> – download an anonymous <span class="ui">diagnostic package</span> and look up placeholders (see Updates and maintenance).</li>
   <li><span class="ui">Retention</span> – deletion period for completed loans, currently {% if f.retention_months %}{{ f.retention_months }} {{ "month" if f.retention_months == 1 else "months" }}{% else %}<b>never</b>{% endif %}.</li>
+</ul>
+<h3>Maintenance</h3>
+<ul>
+  <li><span class="ui">Diagnostic package</span> – download an anonymous package for troubleshooting and look up placeholders (see Updates and maintenance).</li>
+  <li><span class="ui">New versions</span> – switch the daily search for new versions on or off, see the status and <span class="ui">Check now</span>.</li>
 </ul>

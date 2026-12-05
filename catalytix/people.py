@@ -410,6 +410,8 @@ def clear_cache() -> int:
     from .models import DirectoryPerson, set_setting
     n = DirectoryPerson.query.delete()
     set_setting("dircache_ok_at", "")
+    from .diagnostics import prune_aliases
+    prune_aliases()    # the placeholder table must not keep the removed people either
     db.session.commit()
     return n
 

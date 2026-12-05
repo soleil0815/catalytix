@@ -250,8 +250,35 @@ def version_history() -> list[dict[str, str]]:
 
 
 # ================================================================ anonymization
+# Marker for a placeholder whose real value was forgotten (prune_aliases) – never a valid name or address
+FORGOTTEN = " forgotten:"    # real values are stripped, so none starts with a space
+
+
 def _norm(value: str) -> str:
     return value.strip().lower()
+
+
+def prune_aliases() -> int:
+    """Forget the real value behind placeholders of people who no longer exist (account deleted, removed from the AD
+    cache): the placeholder table must not keep real names and addresses longer than the data itself. The placeholder
+    itself stays reserved, so it never points to a different person later. Addresses still used in the settings are
+    kept. Nothing is committed; returns the number of forgotten values."""
+    from .models import DiagAlias, DirectoryPerson, Setting, User, db
+    users: set[str] = set()
+    mails: set[str] = set()
+    for model in (User, DirectoryPerson):
+        for name, mail in db.session.query(model.username, model.email):
+            users.add(_norm(name or ""))
+            mails.add(_norm(mail or ""))
+    for (value,) in db.session.query(Setting.value):
+        mails.update(_norm(m) for m in EMAIL_RX.findall(value or ""))
+    n = 0
+    for kind, alive in (("user", users), ("mail", mails)):
+        for real, alias in db.session.query(DiagAlias.real, DiagAlias.alias).filter(DiagAlias.kind == kind).all():
+            if real not in alive and not real.startswith(FORGOTTEN):
+                n += db.session.query(DiagAlias).filter(DiagAlias.kind == kind, DiagAlias.real == real).update(
+                    {DiagAlias.real: FORGOTTEN + alias}, synchronize_session=False)
+    return n
 
 
 class Anonymizer:
@@ -553,6 +580,10 @@ def mask_secrets(t: str) -> str:
     return SECRET_RX.sub(lambda m: f"{m.group(1)}{m.group(2)}***", t)
 
 
+def _shown(real: str) -> str:
+    return "–" if real.startswith(FORGOTTEN) else real
+
+
 def lookup(query: str) -> list[tuple[str, str, str]]:
     """Maintenance page: placeholder → real value (or the other way round). (kind, alias, real)"""
     from .models import DiagAlias
@@ -560,7 +591,8 @@ def lookup(query: str) -> list[tuple[str, str, str]]:
     if not q:
         return []
     rows = DiagAlias.query.all()
-    hits = [(a.kind, a.alias, a.real) for a in rows if q in a.alias.lower() or q in a.real]
+    hits = [(a.kind, a.alias, _shown(a.real)) for a in rows
+            if q in a.alias.lower() or (q in a.real and not a.real.startswith(FORGOTTEN))]
     return sorted(hits, key=lambda x: (x[0], x[1]))[:200]
 
 
@@ -569,7 +601,7 @@ def mapping_csv() -> str:
     out = io.StringIO()
     out.write("Art;Platzhalter;Echter Wert;angelegt\n")
     for a in DiagAlias.query.order_by(DiagAlias.kind, DiagAlias.alias).all():
-        cells = [a.kind, a.alias, a.real, f"{a.created_at:%Y-%m-%d %H:%M}"]
+        cells = [a.kind, a.alias, _shown(a.real), f"{a.created_at:%Y-%m-%d %H:%M}"]
         out.write(";".join('"' + c.replace('"', '""') + '"' if re.search(r'[;"\n]', c) else c for c in cells) + "\n")
     return out.getvalue()
 

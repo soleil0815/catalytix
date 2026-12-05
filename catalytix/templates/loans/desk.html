@@ -60,7 +60,7 @@
     <section class="card">
       <div class="card-head"><h3>{{ _("Treffer") }}</h3></div>
       {% for book in books %}
-      <div class="list-row">
+      <div class="list-row stack-sm">
         <div class="mini-cover">{{ cover(book) }}</div>
         <div class="grow"><b>{{ book.title }}</b><small>{{ book.authors }}{% if book.isbn %} · {{ book.isbn }}{% endif %}{% if book.signature %} · {{ _("Signatur {s}", s=book.signature) }}{% endif %}{% if book.location %} · {{ book.location }}{% endif %}</small></div>
         {{ group_badge(book.group) }} {{ avail_badge(book) }}
@@ -135,7 +135,7 @@
     <section class="card">
       <div class="card-head"><h3>{{ _("Offene Ausleihen zu „{code}“", code=code) }}</h3></div>
       {% for loan in loans %}
-      <div class="list-row">
+      <div class="list-row stack-sm">
         <div class="mini-cover">{{ cover(loan.book) }}</div>
         <div class="grow"><b>{{ loan.book.title }}</b><small>{{ loan.user.name }} · {{ _("seit {date}", date=loan.loaned_at|de_day) }}</small></div>
         {{ due_badge(loan) }}

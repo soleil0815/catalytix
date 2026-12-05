@@ -1,6 +1,6 @@
 # Catalytix
 
-**Version 3.5.2** – see [CHANGELOG.en.md](CHANGELOG.en.md) for changes ([German](CHANGELOG.md)). · [Deutsche Version](README.de.md) · Developed by [helfi.space](https://helfi.space)
+**Version 3.5.3** – see [CHANGELOG.en.md](CHANGELOG.en.md) for changes ([German](CHANGELOG.md)). · [Deutsche Version](README.de.md) · Developed by [helfi.space](https://helfi.space)
 
 Web-based library management with ISBN scanning, lending, groups and sign-in via Active Directory (Windows Server or Samba). Free software under the [GNU AGPL v3](#license). “Catalytix” is the project name – the interface only shows the name of your library.
 
@@ -193,7 +193,7 @@ gunicorn -w 2 --threads 4 -b 0.0.0.0:9300 wsgi:app   # Windows: waitress-serve -
 
 ## Reservations
 
-Optional under *Einstellungen → Ausleihe → Vormerken* (off by default):
+Optional under *Einstellungen → Ausleihe → Vormerken* (Settings → Lending → Reserve; off by default):
 - When all copies of a book are on loan, it can be **reserved** on the book page, which puts you in a queue. *My loans* lists your reservations with your place in the queue; you can delete them there.
 - When a copy becomes free (return, additional copy, reservation deleted or expired), it is **set aside** for the first person: they get an email, the overview says it is ready for them, and the return at the desk says “Please put it aside – reserved for …”. For everyone else the copy counts as not available.
 - If the person does not collect it within the **collection period** (7 days by default), the next person gets it. Lending it to them completes the reservation.
@@ -235,7 +235,7 @@ Every book either belongs to a **group** or is **general**. General books can be
 
    **Administrators and librarians:** a bare group name matches every group of that name in AD – whoever may create groups somewhere (e.g. teachers in their OU) could otherwise give themselves rights. That is why saving turns bare names for these two roles into the DN of exactly that group (with a service account). If the name exists more than once or not at all, nothing is saved. Without a service account, with AD switched off or not reachable, the name stays. Older settings with a bare name keep working; the *Active Directory* page points out every bare name until it has been converted.
 5. **„Login testen“** (Test login) shows the DN, all groups (with their origin: direct, primary or nested) and the role the user would get – without saving first.
-6. **Map library groups automatically**: for a library group (*Administration → Gruppen*), enter the name of an AD group, e.g. `Class7a`. Members are added or removed automatically at sign-in. Manually assigned groups without an AD link stay untouched.
+6. **Map library groups automatically**: for a library group (*Administration → Gruppen*, Groups), enter the name of an AD group, e.g. `Class7a`. Members are added or removed automatically at sign-in. Manually assigned groups without an AD link stay untouched.
 
 **Group resolution** covers direct memberships, the **primary group** (e.g. *Domain Users*, which AD does not list in `memberOf`) and **nested groups** – via `LDAP_MATCHING_RULE_IN_CHAIN` and `tokenGroups`, so it keeps working if one of the two is unavailable. Groups are searched from the domain root, also outside the user OU.
 
@@ -270,7 +270,7 @@ Local accounts always take precedence, so the local admin account works even whe
 
 ## Self-registration
 
-**Off** by default. Under *Administration → Einstellungen → Konten → Selbstregistrierung*:
+**Off** by default. Under *Administration → Einstellungen → Konten → Selbstregistrierung* (Settings → Accounts → Self-registration):
 
 | Setting | Effect |
 |---|---|
@@ -332,7 +332,7 @@ docker compose exec catalytix docker-entrypoint.sh flask --app wsgi reset-2fa ad
 
 **Signed in on the LAN without a second factor** (with “no two-factor prompt” or “not mandatory”): users who have set up 2FA must confirm their second factor before changing factors or recovery codes or making security-relevant changes in the administration – creating/editing/deleting/approving users, resetting 2FA, lifting locks, settings, Active Directory, email delivery, and creating, downloading and deleting backups. Catalytix then asks for the code and returns to the page. Branding and groups can still be changed without confirmation.
 
-Technical details: TOTP according to RFC 6238 (secrets stored encrypted, codes cannot be reused), WebAuthn via Yubico's `fido2` library including signature-counter checks, lockout after repeated failures, the second step expires after 5 minutes. In addition there is a per-username limit across all addresses (40 failures in 15 minutes from outside, 100 on the internal network); after 10 wrong second-factor codes the password must be entered again. Anyone who signed in on the LAN without a second factor must confirm it under *Profil → Sicherheit* before changing factors or recovery codes (first-time setup excepted).
+Technical details: TOTP according to RFC 6238 (secrets stored encrypted, codes cannot be reused), WebAuthn via Yubico's `fido2` library including signature-counter checks, lockout after repeated failures, the second step expires after 5 minutes. In addition there is a per-username limit across all addresses (40 failures in 15 minutes from outside, 100 on the internal network); after 10 wrong second-factor codes the password must be entered again. Anyone who signed in on the LAN without a second factor must confirm it under *Profil → Sicherheit* (Profile → Security) before changing factors or recovery codes (first-time setup excepted).
 
 ## E-mail notifications
 
@@ -566,7 +566,7 @@ python -m unittest discover -s tests -v
 
 **Type checking (mypy):** introduced step by step. `mypy.ini` strictly checks the modules where errors do the most
 damage – currently `backup.py`, `netzone.py`, `proxy.py`, `models.py` (permission checks), `dbversion.py` (database version on
-updates), `composefile.py`, `lockout.py` (sign-in lock), `autologout.py` (automatic sign-out) and the build chain in `tools/`. This check must pass on every pull request. `mypy-report.ini` checks all modules and only lists the
+updates), `composefile.py`, `lockout.py` (sign-in lock), `autologout.py` (automatic sign-out), `reading_sample.py`, `twofa.py` (two-factor sign-in, passkeys), `ldap_auth.py` (Active Directory), `reservations.py` (reservation queue) and the build chain in `tools/`. This check must pass on every pull request. `mypy-report.ini` checks all modules and only lists the
 findings in the summary of the CI run, without failing it. Every audit and every version moves more modules into
 the strict list.
 

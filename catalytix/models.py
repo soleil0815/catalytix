@@ -80,6 +80,11 @@ class Group(Model):
         return f"<Group {self.name}>"
 
 
+def _new_epoch() -> int:
+    import secrets
+    return 1 + secrets.randbelow(1 << 30)     # fits a signed 32-bit INTEGER, also after many increments
+
+
 def _app_version() -> str:
     from . import __version__
     return __version__
@@ -110,8 +115,10 @@ class User(UserMixin, Model):
     totp_enabled = db.Column(db.Boolean, default=False, nullable=False)
     totp_last_step = db.Column(db.Integer, default=0, nullable=False)  # against reuse of a code
     recovery_codes = db.Column(db.Text, default="")       # JSON list of hashed one-time codes
-    # Incremented to invalidate all existing sessions and "Remember me" cookies
-    auth_epoch = db.Column(db.Integer, default=0, nullable=False)
+    # Incremented to invalidate all existing sessions and "Remember me" cookies. New accounts start at a random
+    # value (3.5.3): SQLite reuses the ID of a deleted account, and a session of the deleted account ("<id>:0") must
+    # never be valid for the new one.
+    auth_epoch = db.Column(db.Integer, default=lambda: _new_epoch(), nullable=False)
     # Language of the UI and e-mails ("" = browser or default language)
     language = db.Column(db.String(5), default="", nullable=False)
     # Up to which version the news has been seen; new accounts start at the current state.
@@ -523,7 +530,7 @@ DEFAULT_SETTINGS = {
     "session_warning": "1",          # warn 2 minutes before the automatic sign-out
     "session_browser_close": "0",    # sign out when the browser is closed (no "stay signed in")
     "mfa_internal": "same",    # two-factor on the internal network: same | optional | skip
-    "internal_networks": "",   # empty = private networks (10/8, 172.16/12, 192.168/16, fc00::/7)
+    "internal_networks": "",   # empty = 10/8, 192.168/16, fc00::/7 (not 172.16/12 – Docker networks, see netzone.py)
     "own_public_hosts": "",    # own connection: static IP or DynDNS name, also counts as internal
     "mail_footer": "",
     "mail_last_run": "",

@@ -6,7 +6,7 @@ The current version is shown at the bottom left of the sidebar after signing in.
 Code audit December 2026.
 
 **Security**
-- Debian packages at the state of 2026-12-04 (including OpenSSL 3.5.10 with fixes for two vulnerabilities rated
+- Debian packages at the state of 2026-12-05 (including OpenSSL 3.5.10 with fixes for two vulnerabilities rated
   high).
 - **A deleted account's session counted for a new account:** SQLite reuses the number of the newest account after it
   is deleted. A still open sign-in of the deleted account then counted for the next new account – in the worst case a

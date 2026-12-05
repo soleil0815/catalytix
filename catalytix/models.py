@@ -149,7 +149,11 @@ class User(UserMixin, Model):
         return f"{self.id}:{self.auth_epoch or 0}"
 
     def end_all_sessions(self) -> None:
+        """Sign out every device: new session generation (also ends sessions from before 3.6, which have no
+        server-side record) and delete the server-side session records (sessions.py)."""
         self.auth_epoch = (self.auth_epoch or 0) + 1
+        if self.id is not None:
+            UserSession.query.filter(UserSession.user_id == self.id).delete(synchronize_session=False)
 
     # --- Passwords ---
     def set_password(self, password: str) -> None:
@@ -361,6 +365,28 @@ class WebAuthnCredential(Model):
 
     user: Mapped[User] = relationship("User", backref=backref("webauthn_credentials",
                                                                      cascade="all, delete-orphan"))
+
+
+class UserSession(Model):
+    """Server-side record of a signed-in session (3.6.0, see sessions.py). The session cookie carries a random
+    token; only its SHA-256 hash is stored here. Deleting the record ends the session, even if someone kept a
+    copy of the cookie."""
+    __tablename__ = "user_sessions"
+    id = db.Column(db.Integer, primary_key=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.now, nullable=False)
+    last_seen_at = db.Column(db.DateTime, default=datetime.now, nullable=False, index=True)
+    internal = db.Column(db.Boolean, default=False, nullable=False)   # signed in from the internal network
+
+
+class UsedWebAuthnChallenge(Model):
+    """WebAuthn challenges already used (3.6.0, see twofa.consume_challenge): the challenge travels in the
+    client-side session cookie, so restoring an old cookie must not allow the same signed answer twice. Only a hash
+    is stored; rows are deleted after expires_at."""
+    __tablename__ = "webauthn_used_challenges"
+    challenge_hash = db.Column(db.String(64), primary_key=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
 
 
 class MailLog(Model):

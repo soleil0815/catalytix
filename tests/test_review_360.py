@@ -107,5 +107,16 @@ class AutoincrementBusyTests(unittest.TestCase):
             db.engine.dispose()
 
 
+class DomainRootTests(unittest.TestCase):
+    def test_domain_root_is_linear_and_unchanged(self):
+        import time
+        from catalytix.ldap_auth import domain_root
+        self.assertEqual(domain_root("CN=Muster\\, Max,OU=Lehrer, dc = firma,DC=local"), "dc = firma,DC=local")
+        self.assertEqual(domain_root("OU=x"), "")
+        start = time.monotonic()
+        domain_root("dc=" + ",dc=" * 20000 + "!")
+        self.assertLess(time.monotonic() - start, 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -284,9 +284,9 @@ class Directory:
 
         Groups often live outside the user OU (e.g. OU=Groups, CN=Users, CN=Builtin)."""
         for dn in (self.base_dn, user_dn):
-            m = re.search(r"(?:^|,)\s*(dc\s*=.*)$", dn or "", re.I)
-            if m:
-                return m.group(1)
+            root = domain_root(dn or "")
+            if root:
+                return root
         return self.base_dn
 
     def _search_dns(self, conn: Any, base: str, flt: str) -> list[str]:
@@ -808,6 +808,16 @@ def ldap_enabled() -> bool:
 
 def authenticate(username: str, password: str) -> LDAPUser:
     return Directory().authenticate(username, password)
+
+
+def domain_root(dn: str) -> str:
+    """The part of a DN from the first DC= component on ("OU=x,DC=firma,DC=local" → "DC=firma,DC=local"), "" if
+    there is none. Split at commas instead of one regular expression: linear also for long, odd values."""
+    parts = dn.split(",")
+    for i, part in enumerate(parts):
+        if re.match(r"\s*dc\s*=", part, re.I):
+            return ",".join(parts[i:]).lstrip()
+    return ""
 
 
 __all__ = ["LDAPError", "LDAPUser", "Directory", "authenticate", "ldap_enabled",

@@ -7,6 +7,8 @@ Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. E
 Code-Audit Dezember 2026.
 
 **Sicherheit**
+- Debian-Pakete auf dem Stand vom 04.12.2026 (u. a. OpenSSL 3.5.10 mit Korrekturen für zwei als hoch eingestufte
+  Lücken).
 - **Sitzung eines gelöschten Kontos galt für ein neues Konto:** SQLite vergibt die Nummer des zuletzt angelegten
   Kontos nach dem Löschen neu. Eine noch offene Anmeldung des gelöschten Kontos galt dann für das nächste neue Konto –
   im ungünstigsten Fall für einen neuen Administrator. Neue Konten starten jetzt mit einer zufälligen

@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library Management Manual</title>
+<!--
+  Source of the English manual (docs/Manual-Catalytix.pdf), a translation of handbuch.de.html.
+  Build the PDFs: python3 tools/build_manual.py   (builds the German and the English manual)
+  The script fills in the page numbers of the table of contents: the page of the heading with the
+  attribute data-mark (key) goes into the table-of-contents span with the same data-toc.
+  Keep the same chapters and data-mark keys as the German manual (tests/test_manual_en_360.py checks this).
+  Screenshots of the English interface are in img/en/ (same file names as the German ones in img/).
+  Labels of buttons and menus exactly as in the English interface (catalytix/translations/en.json).
+-->
+<link rel="stylesheet" href="manual.css">
+<style>
+  /* English page footer (manual.css has the German one) */
+  @page {
+    @bottom-left { content: "Library Management Manual"; }
+    @bottom-right { content: "Page " counter(page); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ TITLE -->
+<section class="cover">
+  <div class="inner">
+    <div class="eyebrow">Manual</div>
+    <h1>Library management</h1>
+    <div class="sub">Find, borrow and manage books – for readers, librarians and administrators.</div>
+  </div>
+  <div class="shelf">
+    <i style="height:46mm;background:#8d3b2c"></i><i style="height:54mm;background:#2f6f62"></i><i style="height:40mm;background:#c2a15a"></i>
+    <i style="height:50mm;background:#3d4f73"></i><i style="height:57mm;background:#6b3d58"></i><i style="height:43mm;background:#2f5a3f"></i>
+    <i style="height:53mm;background:#a65d2e"></i><i style="height:38mm;background:#475a55"></i><i style="height:55mm;background:#7a2e2e;transform:rotate(-8deg) translateX(2mm);transform-origin:bottom left"></i>
+    <i style="height:47mm;background:#b0802f"></i><i style="height:42mm;background:#2a4a6b"></i><i style="height:51mm;background:#5a6b3d"></i>
+  </div>
+  <div class="board"></div>
+  <div class="meta"><span>Program version 3.6 · As of December 2026</span><span>Project Catalytix · developed by helfi.space · free software (GNU AGPL v3)</span></div>
+</section>
+
+<!-- ============================================================ CONTENTS -->
+<section class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><div class="c"><span class="n">1</span><span class="t">Overview</span><span class="pg" data-toc="c1"></span></div>
+      <ol><li><span class="t">The three roles</span><span class="pg" data-toc="s-rollen"></span></li>
+          <li><span class="t">Layout of the interface</span><span class="pg" data-toc="s-aufbau"></span></li>
+          <li><span class="t">Language, help and what's new</span><span class="pg" data-toc="s-sprache"></span></li></ol></li>
+    <li><div class="c"><span class="n">2</span><span class="t">Signing in</span><span class="pg" data-toc="c2"></span></div>
+      <ol><li><span class="t">With username and password</span><span class="pg" data-toc="s-login"></span></li>
+          <li><span class="t">The second factor</span><span class="pg" data-toc="s-2fa-login"></span></li>
+          <li><span class="t">Automatic sign-out</span><span class="pg" data-toc="s-abmeldung"></span></li>
+          <li><span class="t">On a smartphone</span><span class="pg" data-toc="s-handy"></span></li>
+          <li><span class="t">When signing in does not work</span><span class="pg" data-toc="s-login-probleme"></span></li></ol></li>
+    <li><div class="c"><span class="n">3</span><span class="t">For everyone: finding and borrowing</span><span class="pg" data-toc="c3"></span></div>
+      <ol><li><span class="t">The overview</span><span class="pg" data-toc="s-uebersicht"></span></li>
+          <li><span class="t">Searching the catalogue</span><span class="pg" data-toc="s-katalog"></span></li>
+          <li><span class="t">Borrowing a book</span><span class="pg" data-toc="s-ausleihen"></span></li>
+          <li><span class="t">Reserving</span><span class="pg" data-toc="s-vormerken"></span></li>
+          <li><span class="t">My loans</span><span class="pg" data-toc="s-meine"></span></li>
+          <li><span class="t">Profile and emails</span><span class="pg" data-toc="s-profil"></span></li>
+          <li><span class="t">Setting up two-factor sign-in</span><span class="pg" data-toc="s-2fa-einrichten"></span></li>
+          <li><span class="t">Registering yourself</span><span class="pg" data-toc="s-registrieren"></span></li></ol></li>
+    <li><div class="c"><span class="n">4</span><span class="t">For librarians: collection and lending</span><span class="pg" data-toc="c4"></span></div>
+      <ol><li><span class="t">Adding a book</span><span class="pg" data-toc="s-erfassen"></span></li>
+          <li><span class="t">Quick capture</span><span class="pg" data-toc="s-schnell"></span></li>
+          <li><span class="t">Locations</span><span class="pg" data-toc="s-standorte"></span></li>
+          <li><span class="t">Editing and deleting books</span><span class="pg" data-toc="s-bearbeiten"></span></li>
+          <li><span class="t">Lending from the catalogue</span><span class="pg" data-toc="s-katalog-verleihen"></span></li>
+          <li><span class="t">The circulation desk</span><span class="pg" data-toc="s-theke"></span></li>
+          <li><span class="t">Managing reservations</span><span class="pg" data-toc="s-vormerkungen"></span></li>
+          <li><span class="t">All loans and overdue notices</span><span class="pg" data-toc="s-alle"></span></li>
+          <li><span class="t">Group librarians</span><span class="pg" data-toc="s-gruppenverwalter"></span></li></ol></li>
+    <li><div class="c"><span class="n">5</span><span class="t">For administrators</span><span class="pg" data-toc="c5"></span></div>
+      <ol><li><span class="t">Users</span><span class="pg" data-toc="s-benutzer"></span></li>
+          <li><span class="t">Solving sign-in problems</span><span class="pg" data-toc="s-entsperren"></span></li>
+          <li><span class="t">Groups and reference-only stock</span><span class="pg" data-toc="s-gruppen"></span></li>
+          <li><span class="t">Active Directory</span><span class="pg" data-toc="s-ad"></span></li>
+          <li><span class="t">Email</span><span class="pg" data-toc="s-email"></span></li>
+          <li><span class="t">Branding</span><span class="pg" data-toc="s-design"></span></li>
+          <li><span class="t">Settings</span><span class="pg" data-toc="s-einstellungen"></span></li>
+          <li><span class="t">Two-factor and the internal network</span><span class="pg" data-toc="s-netz"></span></li>
+          <li><span class="t">Retention and privacy</span><span class="pg" data-toc="s-aufbewahrung"></span></li>
+          <li><span class="t">Backup</span><span class="pg" data-toc="s-backup"></span></li></ol></li>
+    <li><div class="c"><span class="n">6</span><span class="t">Operation for IT</span><span class="pg" data-toc="c6"></span></div>
+      <ol><li><span class="t">Installation</span><span class="pg" data-toc="s-install"></span></li>
+          <li><span class="t">Update</span><span class="pg" data-toc="s-update"></span></li>
+          <li><span class="t">Pinning a version and going back</span><span class="pg" data-toc="s-zurueck"></span></li>
+          <li><span class="t">Moving from versions before 3.0</span><span class="pg" data-toc="s-umstieg"></span></li>
+          <li><span class="t">Restoring</span><span class="pg" data-toc="s-restore"></span></li>
+          <li><span class="t">Emergency commands</span><span class="pg" data-toc="s-befehle"></span></li></ol></li>
+    <li><div class="c"><span class="n">7</span><span class="t">Frequently asked questions</span><span class="pg" data-toc="c7"></span></div></li>
+  </ol>
+</section>
+
+<!-- ============================================================ 1 -->
+<h2 class="chapter" data-mark="c1"><span class="num">Chapter 1</span>Overview</h2>
+<p class="lead">The library runs in the browser – on a PC, a laptop and a smartphone. Nothing needs to be installed. This manual explains all functions, sorted by what you are allowed to do in the program.</p>
+
+<h3 data-mark="s-rollen">The three roles</h3>
+<p>Every account has exactly one role. It determines which menu items you see.</p>
+<div class="roles">
+  <div class="role"><h4>Reader</h4><p>Search for books, borrow them yourself, renew them and keep track of your own loans.</p><span class="ch">Chapters 2 and 3</span></div>
+  <div class="role"><h4>Librarian</h4><p>Add and maintain books, lend and check in books at the circulation desk, follow up on overdue loans.</p><span class="ch">Chapters 2 to 4</span></div>
+  <div class="role"><h4>Administrator</h4><p>Everything – plus users, groups, sign-in via Active Directory, email, security and backups.</p><span class="ch">All chapters</span></div>
+</div>
+<p><b>Groups</b> link books and people, for example <i>IT Training</i> or <i>Office Management</i>. A book either belongs to a group or is <b>general</b>. Anyone can borrow general books; group books can only be borrowed by members of that group.</p>
+
+<h3 data-mark="s-aufbau">Layout of the interface</h3>
+<p>On the left is the <b>sidebar</b> with all areas, at the top the <b>search bar</b> for the catalogue. At the very bottom of the sidebar you find your name, the switch for light and dark mode and <b>Sign out</b>. Numbers in red circles point to something that needs attention – such as overdue loans or new registrations.</p>
+<figure><img src="img/en/01-uebersicht-verwalter.jpg"><figcaption><b>Fig. 1</b> – The overview as a librarian sees it: sidebar on the left, key figures and overdue loans at a glance.</figcaption></figure>
+<div class="box tip"><span class="label">Tip</span>Below the sidebar menu are the links to the legal notice and the privacy policy as well as the program version. Clicking the version shows the licence and notes on the source code.</div>
+
+<h3 data-mark="s-sprache">Language, help and what's new</h3>
+<p>The program is available in <b>German and English</b>. At the top right you switch with <span class="ui">DE</span> / <span class="ui">EN</span> – already on the sign-in page. After signing in, the choice is saved in your profile and then applies on every device and to all emails sent to you. If you choose nothing, you get the language of your browser; if neither language matches, the default language applies, which the administrator sets under <span class="path">Settings → General</span>. A fixed choice always takes precedence over the default language; in <span class="ui">My profile</span>, <span class="ui">Automatic</span> removes it again. If your own account is fixed to a language other than the default language, the page points this out.</p>
+<p>You open the <b>help</b> via <span class="ui">Help</span> in the sidebar or the <span class="ui">?</span> at the top right. The question mark jumps straight to the section for the page you are on. The help only shows what belongs to your role and follows the settings of your library – if it says “loan period 28 days”, that really is your loan period. The search field quickly finds the right topic; this manual is available there as a PDF download.</p>
+<figure><img src="img/en/02-hilfe.jpg"><figcaption><b>Fig. 2</b> – The help as a librarian sees it: on the left the topics of the role, on the right the section on the circulation desk.</figcaption></figure>
+<p>Under <span class="ui">What's new</span> (at the bottom of the sidebar next to the version number and in the user menu) you find a short, plain description of what has changed in recent versions – new functions, improvements and security updates. Everyone only sees what concerns their role. After an update, a small dot and a narrow line on the overview point to news; once viewed or dismissed, they disappear until the next update.</p>
+<figure><img src="img/en/03-neuigkeiten.jpg"><figcaption><b>Fig. 3</b> – What's new as a reader sees it.</figcaption></figure>
+
+<!-- ============================================================ 2 -->
+<h2 class="chapter" data-mark="c2"><span class="num">Chapter 2</span>Signing in</h2>
+<p class="lead">The library can be reached on the in-house network and over the internet. Depending on where you connect from and which role you have, a second factor is also requested.</p>
+
+<h3 data-mark="s-login">With username and password</h3>
+<ol class="steps">
+  <li>Open the address of the library in your browser (the library will give you the exact address).</li>
+  <li>Enter your <b>username</b> and your <b>password</b>. If you have an account on the institute's network, these are the same credentials as for signing in to a PC.</li>
+  <li>If you like, tick <span class="ui">Stay signed in</span> – you then stay signed in on this device even after restarting the browser, but only until the time limit without activity has expired (see section 2.3). Without the tick, the sign-in ends with the browser. Please do not tick it on other people's or shared devices. Administrators do not have this option, and depending on the settings neither do sign-ins from outside.</li>
+  <li>Click <span class="ui">Sign in</span>.</li>
+</ol>
+<figure><img src="img/en/04-anmeldung.jpg"><figcaption><b>Fig. 4</b> – The sign-in page.</figcaption></figure>
+
+<h3 data-mark="s-2fa-login">The second factor</h3>
+<p>If you have set up an authenticator app or a security key (see section 3.7), a second step follows after the password:</p>
+<ul>
+  <li><b>Authenticator app:</b> open the app on your phone and type in the current 6-digit code.</li>
+  <li><b>Security key (e.g. YubiKey):</b> click <span class="ui">Confirm with security key</span>, insert the key and touch it when it flashes.</li>
+  <li><b>Passkey:</b> if you have created a passkey, the button is called <span class="ui">Confirm with passkey</span> – you confirm with Face ID, fingerprint or device PIN (with both a passkey and a security key: <span class="ui">Confirm with passkey or security key</span>). This helps when the phone filled in the saved password instead of the passkey during sign-in: the iPhone offers both almost identically above the keyboard. With the “Passkey” entry, the second step is skipped entirely.</li>
+  <li><b>No access?</b> With <span class="ui">No access to your second factor? Use a recovery code</span> you sign in with one of your emergency codes.</li>
+</ul>
+<figure><img src="img/en/05-zweiter-faktor.jpg"><figcaption><b>Fig. 5</b> – Second step of the sign-in with a code from the authenticator app.</figcaption></figure>
+<div class="box note"><span class="label">Good to know</span>Depending on the settings, the second factor is only requested for access <b>from outside</b> (internet), but not on the in-house network. If you sign in on site without a second factor and then take the laptop home, you have to sign in again there – this time with the second factor.</div>
+
+<h3 data-mark="s-abmeldung">Automatic sign-out</h3>
+<p>After a period without activity, the library signs you out automatically – for example when someone leaves the circulation desk without signing out. How long this takes is set by the administration (default: 12 hours, 60 minutes for administrators). If the warning is switched on, a notice appears two minutes beforehand; one click on <span class="ui">Keep working</span> is enough and you stay signed in. Activity in another tab of the library counts too.</p>
+<figure class="third"><img src="img/en/39-abmeldehinweis.jpg" style="width:62%"><figcaption><b>Fig. 6</b> – Notice two minutes before the automatic sign-out.</figcaption></figure>
+<div class="box note"><span class="label">Stay signed in</span>The time limit also applies with <span class="ui">Stay signed in</span>: the tick only keeps the sign-in across a browser restart, not beyond the time limit without activity.</div>
+
+<h3 data-mark="s-handy">On a smartphone</h3>
+<p>On a phone, the page adapts automatically. You open the sidebar with the menu icon <b>☰</b> at the top left; profile, light/dark and sign-out are in the round icon with your initials at the top right.</p>
+<figure class="phones"><img src="img/en/06a-handy-anmeldung.jpg"><img src="img/en/06b-handy-uebersicht.jpg"><img src="img/en/06c-handy-menue.jpg"><figcaption>Smartphone</figcaption></figure>
+<p style="text-align:center;font-size:8pt;color:var(--muted);margin-top:-3mm"><b style="color:var(--ink-2)">Fig. 7</b> – Sign-in, overview and open menu on a smartphone.</p>
+
+<h3 data-mark="s-login-probleme">When signing in does not work</h3>
+<table>
+  <tr><th style="width:38%">Message / situation</th><th>What to do?</th></tr>
+  <tr><td>“Incorrect username or password.”</td><td>Check the spelling (Caps Lock?). For security reasons, the page does not reveal whether the account exists or whether it is locked.</td></tr>
+  <tr><td>“Too many failed attempts”</td><td>After 8 failed attempts, signing in is locked for 5 minutes; after very many failed attempts from different addresses (40 in 15 minutes), for up to 15 minutes. Wait – or an administrator lifts the lock immediately.</td></tr>
+  <tr><td>Forgotten password</td><td>For accounts on the institute's network, IT resets the password. For local accounts, an administrator sets a new password. If you still know your password, you change it yourself under <span class="path">My profile</span>. There is deliberately no “forgot password” function.</td></tr>
+  <tr><td>Lost the phone with the authenticator app</td><td>Sign in with a recovery code or ask an administrator to reset the two-factor sign-in.</td></tr>
+  <tr><td>“The authenticator app for this account needs to be set up again.”</td><td>Sign in with a recovery code or a security key and set the app up again under <span class="path">Security</span>; delete the old entry in the app.</td></tr>
+</table>
+
+<!-- ============================================================ 3 -->
+<h2 class="chapter" data-mark="c3"><span class="num">Chapter 3</span>For everyone: finding and borrowing</h2>
+<p class="lead">This chapter applies to all roles. Readers only see the areas described here.</p>
+
+<h3 data-mark="s-uebersicht">The overview</h3>
+<p>After signing in you land on the <span class="ui">Overview</span>. It shows your current loans with their due dates and the books added most recently. The colour of the due-date label shows the status: <b>green</b> = time left, <b>yellow</b> = due soon, <b>red</b> = overdue.</p>
+<figure><img src="img/en/07-uebersicht-leser.jpg"><figcaption><b>Fig. 8</b> – A reader's overview.</figcaption></figure>
+
+<h3 data-mark="s-katalog">Searching the catalogue</h3>
+<p>Under <span class="ui">Catalogue</span> you find all books you are allowed to see. The search field at the top searches title, subtitle, author, publisher, tags, category, shelf mark, location and ISBN – you can also type or scan an ISBN directly. While you type (from two characters on), matching books appear with author, shelf mark and available copies; a click, or the arrow keys and <kbd>Enter</kbd>, opens the book directly, <kbd>Enter</kbd> without a selection shows all hits.</p>
+<ul>
+  <li><b>Filters:</b> by group, location and status (<i>available</i> / <i>on loan</i>). Books in the <b>reference-only stock</b> are marked – they are only for use on site and are not lent out.</li>
+  <li><b>Sorting:</b> title, author, recently added or year of publication.</li>
+  <li><b>View:</b> on the right, switch between tiles with book covers and a compact list. The browser remembers the choice.</li>
+</ul>
+<figure><img src="img/en/08-katalog.jpg"><figcaption><b>Fig. 9</b> – The catalogue in tile view with filters.</figcaption></figure>
+<div class="box note"><span class="label">Note</span>Whether you see all books or only those of your groups and the general ones is decided by the library. In any case, you can only borrow books of your groups and general books.</div>
+
+<h3 data-mark="s-ausleihen">Borrowing a book</h3>
+<ol class="steps">
+  <li>Open the book by clicking its cover or title. The book page shows all details, the location on the shelf and how many copies are available.</li>
+  <li>Click <span class="ui">Borrow for myself</span>. The loan period is shown just above it (default: 28 days).</li>
+  <li>Take the book from the shelf at the location shown. If email delivery is set up, you receive a confirmation.</li>
+</ol>
+<figure><img src="img/en/09-buchseite.jpg"><figcaption><b>Fig. 10</b> – Book page with details, location and the button for borrowing.</figcaption></figure>
+<div class="box note"><span class="label">If the button is missing</span>
+<ul><li>All copies are currently on loan – then you can <b>reserve</b> the book (next section).</li><li>The book belongs to a group you are not a member of.</li><li>The book belongs to the <b>reference-only stock</b>: it is not lent out, only used on site.</li>
+<li>You have already borrowed the book or reached the maximum number of loans.</li><li>Self-checkout is switched off – then the library lends books at the circulation desk.</li></ul></div>
+
+<h3 data-mark="s-vormerken">Reserving</h3>
+<p>If all copies are on loan, the book page shows <span class="ui">Reserve</span> (if the library has switched reservations on). You join a queue and see your place in it.</p>
+<ol class="steps">
+  <li>When a copy is returned, it is <b>set aside</b> for the first person in the queue. You receive an email, and the <span class="ui">Overview</span> says “is ready for you”.</li>
+  <li>Collect the book within the collection period (default 7 days) – borrow it yourself or at the desk. After that, it is the next person's turn.</li>
+  <li>You see your reservations with your place under <span class="ui">My loans</span>; you can also delete them there.</li>
+</ol>
+<figure><img src="img/en/10-vorgemerkt.jpg"><figcaption><b>Fig. 11</b> – A reserved book: number 1 in the queue.</figcaption></figure>
+<div class="box note"><span class="label">Good to know</span>You cannot renew a reserved book yourself – others are waiting for it. If a reservation is no longer valid (account locked, no longer in the book's group, book in the reference-only stock), it is ended automatically and the copy goes to the next person. Nobody can borrow a copy that has become free while bypassing the queue.</div>
+
+<h3 data-mark="s-meine">My loans</h3>
+<p>Under <span class="ui">My loans</span> you see everything you currently have on loan, with loan date and due date. The tabs at the top show only overdue loans or your history so far.</p>
+<ul>
+  <li><span class="ui">Renew</span> moves the return date back by 14 days – at most twice per loan (default values, the library can change them). The count starts from the later of the two dates: today or the previous due date.</li>
+  <li><span class="ui">Return</span> only appears if the library allows self-return. Otherwise, bring the book to the circulation desk.</li>
+</ul>
+<figure><img src="img/en/11-meine-ausleihen.jpg"><figcaption><b>Fig. 12</b> – Your own loans and reservations with due date, renewing and returning.</figcaption></figure>
+
+<h3 data-mark="s-profil">Profile and emails</h3>
+<p>Under <span class="ui">My profile</span> you find your loan history and your account details. Here you also switch the <b>email notifications</b> on or off: confirmations, a reminder shortly before the due date and overdue notices. Local and self-registered accounts change their display name and email address themselves under <span class="ui">My details</span> (with self-registration, a new address only applies after it has been confirmed via a link) and set a new password under <span class="ui">Change password</span> (at least 10 characters). For network accounts (Active Directory), name, email and password come from the institute's directory and are maintained there.</p>
+<div class="box tip"><span class="label">Lost your phone?</span>Under <span class="path">Security → Signed-in devices</span>, <span class="ui">Sign out on all other devices</span> signs you out everywhere else. This also happens automatically when you change your password.</div>
+<figure><img src="img/en/12-profil.jpg"><figcaption><b>Fig. 13</b> – The profile of a local account with loan history, account details and “My details”.</figcaption></figure>
+<div class="box tip"><span class="label">Privacy</span>Completed loans are deleted automatically after a fixed period (default: 12 months after the return). The note below your history states the current period.</div>
+
+<h3 data-mark="s-2fa-einrichten">Setting up two-factor sign-in</h3>
+<p>A second factor protects your account even if someone knows your password. It can be mandatory for librarians and administrators – the program then takes you here automatically after signing in. You find this area under <span class="ui">Security</span> in the sidebar.</p>
+<h4>Authenticator app (recommended for everyone)</h4>
+<ol class="steps">
+  <li>Install an authenticator app on your phone, e.g. Microsoft Authenticator, Google Authenticator, Aegis or 2FAS.</li>
+  <li>Under <span class="path">Security</span>, click <span class="ui">Set up app</span>.</li>
+  <li>Scan the QR code with the app. If that does not work, type in the key shown.</li>
+  <li>Enter the 6-digit code from the app and click <span class="ui">Confirm</span>.</li>
+  <li><b>Important:</b> write down or print the <b>10 recovery codes</b> shown and keep them in a safe place. Each code works exactly once.</li>
+</ol>
+<figure class="half"><img src="img/en/13-authenticator.jpg"><figcaption><b>Fig. 14</b> – Setting up the authenticator app with a QR code.</figcaption></figure>
+<h4>Security key (YubiKey, passkey)</h4>
+<p>Give the key a name (e.g. “YubiKey blue”), click <span class="ui">Add</span> and touch it when it flashes. It is best to register a <b>spare key</b> right away. Security keys only work via the library's encrypted address (https) – and only under the address where they were set up.</p>
+<h4>Passkey for signing in without a password</h4>
+<p>At the very top of <span class="path">Security</span> is the box <span class="ui">Passkey – sign in without a password</span>. Enter a device name (e.g. “iPhone”; leaving it empty is fine too), click the button and confirm with fingerprint, face or PIN. The passkey is stored in Windows Hello, on the phone, in the password manager or on a security key with a PIN. After that, on the sign-in page you simply click <span class="ui">Sign in with a passkey</span> – no username, no password and no second step. For network accounts, the program checks in the directory every time whether the account is still allowed; if the directory cannot be reached at that moment, sign in with your password.</p>
+<p>If your device supports passkeys (iPhone/iPad with Face ID, Mac with Touch ID, Windows Hello, Android), the <span class="path">Overview</span> also suggests one: <span class="ui">Set up a passkey</span> does it there in one step. <span class="ui">Later</span> hides the suggestion on this device for 30 days, <span class="ui">Don't show again</span> permanently.</p>
+<figure class="half"><img src="img/en/40-passkey.jpg"><figcaption><b>Fig. 15</b> – The box “Passkey – sign in without a password” under Security.</figcaption></figure>
+<figure><img src="img/en/41-passkey-hinweis.jpg"><figcaption><b>Fig. 16</b> – The suggestion on the overview.</figcaption></figure>
+<div class="box note"><span class="label">Getting new codes</span>When the recovery codes run low, you generate new ones under <span class="path">Security</span>. The old ones become invalid.</div>
+
+<h3 data-mark="s-registrieren">Registering yourself</h3>
+<p>If the library allows it, the sign-in page has a link <span class="ui">Register now</span>. New accounts are always reader accounts. Depending on the settings, you have to confirm your email address via a link (valid for 48 hours) and/or wait for the library to approve the account – you then receive an email. The password must be at least 10 characters long.</p>
+
+<!-- ============================================================ 4 -->
+<h2 class="chapter" data-mark="c4"><span class="num">Chapter 4</span>For librarians: collection and lending</h2>
+<p class="lead">Librarians maintain the collection and lend books. The additional menu items are in the sidebar under <i>Management</i>.</p>
+
+<h3 data-mark="s-erfassen">Adding a book</h3>
+<ol class="steps">
+  <li>Click <span class="ui">Add book</span> (or <span class="ui">+ Book</span> at the top).</li>
+  <li>Enter the <b>ISBN</b> – with the keyboard, with a <b>USB or Bluetooth barcode scanner</b> (just click into the field and scan) or with the <b>camera</b> via the <span class="ui">Camera</span> button.</li>
+  <li>Click <span class="ui">Fetch data</span>. Title, author, publisher, year, number of pages and cover are fetched automatically from the German National Library (DNB), Open Library and Google Books. Please check them briefly.</li>
+  <li>On the right under <b>Holdings</b>, choose the <b>group</b> (or <i>General</i> for everyone), the number of <b>copies</b>, the <b>shelf mark</b> and the <b>location</b>.</li>
+  <li><span class="ui">Save</span> – or <span class="ui">Save &amp; next</span> to add the next book straight away.</li>
+</ol>
+<figure><img src="img/en/14-buch-erfassen.jpg"><figcaption><b>Fig. 17</b> – Add book: enter the ISBN, fetch the data, choose group and location.</figcaption></figure>
+<div class="box tip"><span class="label">Tips</span><ul>
+  <li>If the ISBN is already in the collection, the program points this out. If you save the book anyway in the <b>same group</b>, no second entry is created: the copies are added to the existing book (the other details of the form are not taken over). In a different group, a separate entry is created.</li>
+  <li>The camera only works via the encrypted address (https). A USB barcode scanner always works and is the fastest option at the desk.</li>
+  <li>You can upload your own cover photo in the <i>Cover</i> area.</li>
+</ul></div>
+
+<h3 data-mark="s-schnell">Quick capture</h3>
+<p>For many books at once – for example when setting up or when a delivery arrives. On the right you set the <b>group</b> and <b>location</b> for all following books. Then you scan one ISBN after the other:</p>
+<ul>
+  <li><b>New title:</b> the program shows the data found, <kbd>Enter</kbd> adds it. With <span class="ui">Add new titles automatically (without asking)</span> it works without any confirmation.</li>
+  <li><b>Already there:</b> one click on <span class="ui">+1 copy</span> increases the number.</li>
+  <li><b>Nothing found:</b> <span class="ui">Add manually</span> opens the normal form with the ISBN.</li>
+</ul>
+<p>The log on the right lists everything done in the session, with links to the books.</p>
+<figure><img src="img/en/15-schnellerfassung.jpg"><figcaption><b>Fig. 18</b> – Quick capture: scan, Enter, next book. Here the title is already in the catalogue.</figcaption></figure>
+
+<h3 data-mark="s-standorte">Locations</h3>
+<p>Under <span class="ui">Locations</span> you define your shelves, rooms and cabinets once – several at once, one per line. As soon as there is at least one location, it is <b>chosen from a list</b> instead of typed when adding, in quick capture and when editing. That way there are no more typos.</p>
+<ul>
+  <li><b>Renaming:</b> change the name in the field and save with ✓ – all books at this location are updated along with it.</li>
+  <li><b>Deleting</b> is only possible once no book is left there.</li>
+  <li><b>In the holdings, but not defined:</b> this lists freely typed locations from earlier entries. Add them as a location or replace them with a defined one. For other spellings (“shelf a2”) and typos (“Shelv A1”), the matching location is already preselected – one click on <span class="ui">Apply</span> is enough.</li>
+  <li>The number next to each location leads directly to the books there.</li>
+</ul>
+<figure><img src="img/en/16-standorte.jpg"><figcaption><b>Fig. 19</b> – Creating and managing locations; at the bottom a freely typed location with a typo.</figcaption></figure>
+
+<h3 data-mark="s-bearbeiten">Editing and deleting books</h3>
+<p>On the book page you find <span class="ui">Edit</span> and <span class="ui">Delete</span>. A book that is currently on loan cannot be deleted. The number of copies cannot drop below the number on loan. The book page also shows the <b>history</b> of all loans of this book; older transactions without individual details are only counted.</p>
+<p>With <span class="ui">CSV</span> at the top of the catalogue you download the whole collection as a table (opens in Excel).</p>
+
+<h3 data-mark="s-katalog-verleihen">Lending from the catalogue</h3>
+<p>Below every available book you manage, the catalogue shows the <span class="ui">Lend</span> button (in the list view on the right of the row). It opens the book page directly at the form <span class="ui">Lend to a user</span>, with the cursor already in the <span class="ui">User</span> field: type a name, username or email, pick the person from the list, add a due date and note if needed, <span class="ui">Lend</span>.</p>
+<div class="two">
+  <figure><img src="img/en/17-katalog-verleihen.jpg"><figcaption><b>Fig. 20</b> – The catalogue as a librarian sees it: “Lend” below every available book.</figcaption></figure>
+  <figure><img src="img/en/18-verleihen-formular.jpg" style="width:72%;margin:0 auto"><figcaption><b>Fig. 21</b> – The form on the book page.</figcaption></figure>
+</div>
+
+<h3 data-mark="s-theke">The circulation desk</h3>
+<p>The <span class="ui">Circulation desk</span> is made for the counter: the input field stays active, you simply scan one item after another.</p>
+<h4>Lending</h4>
+<ol class="steps">
+  <li><b>Choose the user:</b> type a name, username or email – matching people appear immediately in a list (choose with the arrow keys and <kbd>Enter</kbd> or by clicking). If Active Directory is connected, the search also finds people who have never signed in; their account is created with the first loan. On the right you see what the person already has on loan and what is set aside for them.</li>
+  <li><b>Scan or search for the book:</b> scan the ISBN or shelf mark – or type a title, author or tag: matching books of your collection appear with location and available copies. Enter the internal book number with a <code>#</code> in front (e.g. <code>#12</code>) – plain digits count as a shelf mark.</li>
+  <li>With <span class="ui">Lend immediately on an exact match (ISBN, shelf mark)</span>, every scanned book is lent without another click – ideal with a barcode scanner. A typed title never lends automatically.</li>
+</ol>
+<figure><img src="img/en/19-theke.jpg"><figcaption><b>Fig. 22</b> – Circulation desk: person chosen, scan the book.</figcaption></figure>
+<p>The program automatically checks whether the person may borrow the book (group, maximum number, account active) and whether a copy is available and not set aside for a reservation, and states the reason if not. Books in the <b>reference-only stock</b> are not even offered for lending at the desk.</p>
+<h4>Returns</h4>
+<p>In the <span class="ui">Return</span> tab it is enough to scan the returned book. If exactly one copy is on loan, it is checked in directly on an exact match (ISBN, shelf mark); otherwise you pick the right loan from the list. If the book is reserved, the desk reports “Please put it aside – reserved for …” – then put the book aside instead of back on the shelf.</p>
+<figure><img src="img/en/20-rueckgabe.jpg"><figcaption><b>Fig. 23</b> – Returns at the desk.</figcaption></figure>
+
+<h3 data-mark="s-vormerkungen">Managing reservations</h3>
+<p>On the book page you see the <b>queue</b> with names, dates and status (<i>waiting</i> or <i>set aside until …</i>) and can delete individual reservations. When a person with a book set aside comes to the desk, the book appears at the top under “Set aside for …” after you have chosen them – one click lends it. Reservations are switched on by an administrator under <span class="path">Settings → Lending → Reserve</span>; the collection period and the maximum number per person are set there too.</p>
+<figure class="half"><img src="img/en/21-warteschlange.jpg"><figcaption><b>Fig. 24</b> – Queue on the book page.</figcaption></figure>
+
+<h3 data-mark="s-alle">All loans and overdue notices</h3>
+<p>Under <span class="ui">All loans</span> you see all current loans in your area, with tabs for <i>Overdue</i> and the <i>History</i>. The red number in the sidebar counts the overdue loans.</p>
+<ul>
+  <li><span class="ui">Renew</span> – librarians may also renew beyond the maximum number.</li>
+  <li><b>Envelope</b> – sends a reminder by email immediately.</li>
+  <li><span class="ui">Return</span> – checks the book in.</li>
+</ul>
+<figure><img src="img/en/22-alle-ausleihen.jpg"><figcaption><b>Fig. 25</b> – All loans with overdue entries (red).</figcaption></figure>
+<p>In addition, the program sends reminders before the due date and overdue notices automatically once a day if email delivery is set up (see section 5.5).</p>
+
+<h3 data-mark="s-gruppenverwalter">Group librarians</h3>
+<p>If a librarian is assigned to one or more groups, they maintain only the books of <b>these groups</b> and the general books, and only see their loans. A librarian <b>without</b> a group is responsible for the whole collection. All librarians may create locations; renaming that would affect books of other groups is reserved for administrators and librarians without a group.</p>
+
+<!-- ============================================================ 5 -->
+<h2 class="chapter" data-mark="c5"><span class="num">Chapter 5</span>For administrators</h2>
+<p class="lead">Administrators set up the library and take care of accounts, security and operation. All areas are in the sidebar under <i>Administration</i>.</p>
+
+<h3 data-mark="s-benutzer">Users</h3>
+<p>The user list shows all local accounts and all network accounts that have signed in at least once – with role, source (<i>local</i> or <i>AD</i>), groups, current loans and last sign-in. Labels point out special cases: <i>awaiting approval</i>, <i>locked</i>, <i>sign-in lock</i>, <i>2FA</i>. The selection field filters by them.</p>
+<figure><img src="img/en/23-benutzer.jpg"><figcaption><b>Fig. 26</b> – User list with a registration awaiting approval.</figcaption></figure>
+<ul>
+  <li><span class="ui">Local user</span> creates an account without network sign-in – for example for guests or as an emergency admin.</li>
+  <li><span class="ui">Approve</span> / <span class="ui">Reject</span> appear for self-registrations awaiting approval.</li>
+  <li><span class="ui">Edit</span> opens the account: name, email, <b>role</b>, <b>groups</b>, new password (local accounts only), notifications and <b>Account active</b>. A deactivated account cannot sign in or borrow anything.</li>
+</ul>
+<figure><img src="img/en/24-konto-bearbeiten.jpg"><figcaption><b>Fig. 27</b> – Editing an account.</figcaption></figure>
+<div class="box note"><span class="label">Note</span>For network accounts, role, name, email and (if set up) groups are taken from Active Directory at every sign-in. It is therefore better to make such changes in AD.</div>
+
+<h3 data-mark="s-entsperren">Solving sign-in problems – without the command line</h3>
+<p>At the bottom of the account is the <b>Sign-in and security</b> area:</p>
+<ul>
+  <li><span class="ui">Reset</span> next to two-factor authentication removes the authenticator app and security keys. The person then signs in with just the password again; if a second factor is mandatory, they are guided through setting it up again.</li>
+  <li><span class="ui">Lift lock</span> releases an account immediately after too many failed attempts (otherwise it is released by itself after 5 minutes, after very many failed attempts from different addresses after up to 15 minutes). Failed attempts from outside only lock the account for sign-ins from outside – on the internal network it keeps working.</li>
+</ul>
+<figure class="half"><img src="img/en/25-anmeldung-sicherheit.jpg"><figcaption><b>Fig. 28</b> – The “Sign-in and security” area of a user account.</figcaption></figure>
+<div class="box warn"><span class="label">All admins locked out?</span>If “no two-factor prompt” is set for the internal network, an admin can get in from the in-house network without a second factor. Otherwise IT can help with a command on the server (chapter 6.6). Safest: <b>two</b> administrators and recovery codes kept in a safe place.</div>
+
+<h3 data-mark="s-gruppen">Groups and reference-only stock</h3>
+<p>Under <span class="ui">Groups</span> you create groups, e.g. one per training course. Each group has its own collection; members only borrow books of their groups and general books. You add members in the group – or you link the group to an <b>AD group</b>, and members are then added and removed automatically at every sign-in.</p>
+<figure><img src="img/en/26-gruppen.jpg"><figcaption><b>Fig. 29</b> – Groups with members and collection.</figcaption></figure>
+<p><b>Reference-only stock:</b> with the tick <span class="ui">Reference only – books in this group are not lent out</span>, the group's books stay visible in the catalogue (with a note) but are no longer offered for lending anywhere – not at the desk, not on the book page, not for self-checkout and not for reservations. Open reservations of these books are ended when saving; copies already on loan are returned as usual. When saving, the group takes exactly the members that are ticked.</p>
+<div class="two">
+  <figure><img src="img/en/27-gruppe-praesenz.jpg"><figcaption><b>Fig. 30</b> – A group as reference-only stock.</figcaption></figure>
+  <figure><img src="img/en/28-buch-praesenz.jpg"><figcaption><b>Fig. 31</b> – Book page of a reference-only book.</figcaption></figure>
+</div>
+
+<h3 data-mark="s-ad">Active Directory</h3>
+<p>With the institute's Active Directory (Windows Server or Samba), everyone signs in with their usual credentials. Setting it up is usually done by IT:</p>
+<ol class="steps">
+  <li><b>Connection:</b> enter the server (e.g. <code>ldaps://dc1.firma.local</code>), encryption, base DN and a service account with read permissions.</li>
+  <li><b>Certificate:</b> with LDAPS/StartTLS, <span class="ui">Fetch certificate from DC</span> retrieves the certificate automatically; check the fingerprint and click <span class="ui">Trust &amp; save</span>.</li>
+  <li><b>Roles:</b> under <i>Who can do what?</i> enter the names of the AD groups for administrators, librarians and readers. <span class="ui">Load groups</span> lists the AD groups to click on. Nested groups count too; anyone who is in none of the groups is refused.</li>
+  <li><b>Test:</b> <span class="ui">Test sign-in</span> shows all groups of an account and the role it would get – without saving first.</li>
+</ol>
+<div class="two">
+  <figure><img src="img/en/29-ad-verbindung.jpg"><figcaption><b>Fig. 32</b> – Connection to Active Directory.</figcaption></figure>
+  <figure><img src="img/en/30-ad-rollen.jpg" style="width:70%;margin:0 auto"><figcaption><b>Fig. 33</b> – Roles via AD groups.</figcaption></figure>
+</div>
+<p><b>AD sync and people cache:</b> with a service account, the program fetches all people allowed to use the library in the background (hourly by default). The people search at the desk then finds them immediately. Accounts that are disabled, deleted or no longer authorised in AD are locked (not deleted) and released again automatically when the person comes back; renames in AD are recognised. A safety brake prevents a faulty sync from locking many accounts at once.</p>
+<div class="box note"><span class="label">Note</span>Local accounts always take precedence. The local administrator account therefore also works when Active Directory cannot be reached.</div>
+
+<h3 data-mark="s-email">Email</h3>
+<p>Under <span class="ui">Email</span> you enter the mail server (SMTP) and choose which messages are sent. <span class="ui">Send test email</span> checks the settings.</p>
+<table>
+  <tr><th style="width:32%">Message</th><th>When</th></tr>
+  <tr><td>Loan confirmation</td><td>immediately when lending, with title and due date</td></tr>
+  <tr><td>Return confirmation</td><td>immediately when returning (off by default)</td></tr>
+  <tr><td>Reminder</td><td>a few days before the due date (default: 2), once per loan</td></tr>
+  <tr><td>Overdue notice</td><td>from the first overdue day, repeated every 7 days, at most 3 times (adjustable)</td></tr>
+  <tr><td>Overview for librarians</td><td>daily, only if there are overdue loans in their groups (off by default)</td></tr>
+  <tr><td>Failed backup</td><td>to all administrators</td></tr>
+</table>
+<p>Reminders and overdue notices run once a day from the configured time; several books of one person end up in <b>one</b> email. The <b>address of the library</b> is important so that links in the emails work. At the bottom of the page is the <b>delivery log</b> – it is cleared automatically after the retention period.</p>
+<figure><img src="img/en/31-email.jpg"><figcaption><b>Fig. 34</b> – Email settings.</figcaption></figure>
+
+<h3 data-mark="s-design">Branding</h3>
+<p>Under <span class="ui">Branding</span> you adapt the library to your organisation – with a live preview:</p>
+<ul>
+  <li><b>Logo</b> (PNG with a transparent background or SVG) – appears in the sidebar, on the sign-in page, in emails and as the browser icon.</li>
+  <li><b>Background image</b> of the sign-in page, with adjustable darkening.</li>
+  <li><b>Colours</b> for buttons, accents and the sidebar – text colours are chosen automatically so that they stay readable.</li>
+  <li><b>Texts</b> of the sign-in page. You set the <b>name of the library</b> under <span class="path">Settings</span>.</li>
+</ul>
+<figure><img src="img/en/32-erscheinungsbild.jpg"><figcaption><b>Fig. 35</b> – Branding with a preview of the sign-in page.</figcaption></figure>
+<div class="box note"><span class="label">Note</span>Logo and background image are publicly accessible because they are already needed on the sign-in page – so do not use anything confidential.</div>
+
+<h3 data-mark="s-einstellungen">Settings</h3>
+<p>The settings are spread over <b>seven tabs</b>. Each tab has its own <span class="ui">Save</span> button at the bottom and only saves its own fields – saving in one tab never changes anything in another.</p>
+<figure><img src="img/en/33-einstellungen.jpg"><figcaption><b>Fig. 36</b> – Settings with tabs, here “Lending”.</figcaption></figure>
+<table>
+  <tr><th style="width:32%">Tab → area</th><th>What you set</th></tr>
+  <tr><td>General</td><td>Library name, default language; whether readers see the whole catalogue or only their groups and general books.</td></tr>
+  <tr><td>Lending → Loan</td><td>Loan period (default 28 days), renewal (14 days, at most twice), maximum number of simultaneous loans (0 = unlimited), self-checkout, self-renewal, self-return.</td></tr>
+  <tr><td>Lending → Reserve</td><td>on/off (default off), collection period (default 7 days), maximum number of open reservations per person (default 5). Switching it off ends all open reservations.</td></tr>
+  <tr><td>Catalogue → ISBN data sources</td><td>Which catalogues are queried, in which order.</td></tr>
+  <tr><td>Catalogue → Reading samples</td><td>Allow reading samples from Google Books (default off), optionally with your own Google API key. The browser only loads the reading sample from Google after a notice and a second click – this belongs in the privacy policy.</td></tr>
+  <tr><td>Accounts → Self-registration</td><td>off (default) / with approval by administrators / active immediately; email confirmation, allowed email domains, group for new readers.</td></tr>
+  <tr><td>Security → Two-factor authentication</td><td>Mandatory from outside, rule on the internal network, internal network, own internet connection (see 5.8).</td></tr>
+  <tr><td>Security → Passkeys</td><td>Allow sign-in with a passkey (default on).</td></tr>
+  <tr><td>Security → Automatic sign-out</td><td>Time limits without activity for everyone, for admins and from outside; warning beforehand, sign-out when the browser is closed (see below).</td></tr>
+  <tr><td>Privacy → Legal</td><td>Addresses of the <b>legal notice</b> and the <b>privacy policy</b> (e.g. on the institute's website). They appear on the sign-in page, in the sidebar and in every email. Usually mandatory when running on the internet.</td></tr>
+  <tr><td>Privacy → Retention</td><td>Deletion period for completed loans and the email log (see 5.9).</td></tr>
+  <tr><td>Maintenance → Diagnostic package</td><td>Download an anonymous package for troubleshooting, look up placeholders.</td></tr>
+  <tr><td>Maintenance → New versions</td><td>Daily check for new versions on/off (default on), status, <span class="ui">Check now</span>.</td></tr>
+</table>
+<figure class="third"><img src="img/en/34-selbstregistrierung.jpg"><figcaption><b>Fig. 37</b> – Self-registration.</figcaption></figure>
+
+<h4>Automatic sign-out</h4>
+<div class="two">
+  <div>
+    <p>Anyone who does nothing in the library for this long is signed out. The <b>shortest applicable limit</b> applies:</p>
+    <ul>
+      <li><span class="ui">For everyone (hours)</span> – default 12 hours (1–168). The start value comes from <code>CATALYTIX_SESSION_HOURS</code> in the <code>.env</code>; after that, what is set here applies.</li>
+      <li><span class="ui">For admins (minutes)</span> – a separate, shorter limit, default 60 minutes (5–720; empty = same as for everyone).</li>
+      <li><span class="ui">Sign-ins from outside (minutes)</span> – optionally a separate limit for access from the internet. What counts as “outside” is determined by the internal network (section 5.8).</li>
+      <li><span class="ui">Warn beforehand</span> – two minutes beforehand, “You will be signed out in 2 minutes – keep working?” appears (default: on).</li>
+      <li><span class="ui">Sign out when the browser is closed</span> – no sign-in survives a browser restart; “Stay signed in” is then no longer offered (default: off).</li>
+    </ul>
+    <p>“Stay signed in” is only offered where no shorter limit applies – so not for admins and not from outside if a separate limit is set for them.</p>
+  </div>
+  <figure><img src="img/en/38-automatische-abmeldung.jpg" style="width:88%;margin:0 auto"><figcaption><b>Fig. 38</b> – The “Automatic sign-out” area.</figcaption></figure>
+</div>
+
+<h3 data-mark="s-netz">Two-factor and the internal network</h3>
+<p>The two-factor rules can be set separately for access from the internet and from the in-house network:</p>
+<ul>
+  <li><b>Mandatory for access from outside:</b> nobody, administrators, librarians and administrators, or all users.</li>
+  <li><b>On the internal network:</b> <i>same as from outside</i> (default), <i>not mandatory</i> (anyone who has set up 2FA is still asked) or <i>no two-factor prompt</i>.</li>
+  <li><b>Internal network:</b> your networks, one entry per line, e.g. <code>10.0.10.0/24</code>. Empty means 10.x and 192.168.x; Docker networks (172.16–31.x) only count if you enter them. Better restrict it to your actual LAN.</li>
+  <li><b>Own internet connection:</b> static IP or DynDNS name. Needed when internal computers open the library's public address and the router passes them on with its own public IP. DynDNS names are re-resolved every 5 minutes.</li>
+</ul>
+<div class="two">
+  <figure><img src="img/en/35-zwei-faktor.jpg" style="width:82%;margin:0 auto"><figcaption><b>Fig. 39</b> – Two-factor rules and the internal network.</figcaption></figure>
+  <div>
+    <div class="box tip" style="margin-top:3mm"><span class="label">Set up correctly?</span>At the bottom of the area it says whether <b>your current connection</b> counts as internal or external. Open the page once from a phone over mobile data (Wi-Fi off): it must say <b>“external”</b> there. From a computer on site it should say <b>“internal”</b>.</div>
+    <div class="box warn"><span class="label">Guest Wi-Fi</span>If your own internet connection is entered, devices on the guest Wi-Fi also count as internal, because they go online via the same public address. Guests would then only need a password. A cleaner solution is an internal DNS entry that points the library address to the server on the LAN when on site.</div>
+    <div class="box note"><span class="label">Security</span>A session started on site <b>without</b> a second factor is not valid from outside. “Stay signed in” does not apply in this case.</div>
+  </div>
+</div>
+
+<h3 data-mark="s-aufbewahrung">Retention and privacy</h3>
+<p>Under the General Data Protection Regulation (GDPR), personal data may only be stored for as long as necessary. The program therefore deletes automatically:</p>
+<ul>
+  <li><b>completed loans</b> the set time after the return (3, 6, <b>12</b>, 24 or 36 months – or never, which is not recommended). Only the number is kept per book.</li>
+  <li><b>entries in the email log</b> after the same period – except those for loans that are still running, because the program uses them to tell how many overdue notices have already been sent.</li>
+  <li><b>unconfirmed self-registrations</b> after 7 days.</li>
+</ul>
+<p>Current and overdue loans are never deleted. The clean-up runs once a day; <span class="ui">Clean up now</span> starts it immediately.</p>
+<figure class="third"><img src="img/en/36-aufbewahrung.jpg" style="width:62%"><figcaption><b>Fig. 40</b> – Retention period.</figcaption></figure>
+<div class="box note"><span class="label">For the privacy policy</span>Stored are: name, username, email address, group membership, loans with dates, the email log and – with two-factor sign-in – the registered keys. The retention period and how long backups are kept (with 10 daily backups up to 10 days longer, backups before an update at most 30 days) belong in it too. The program does not load any content from third-party servers: fonts, covers and barcode recognition come from your own server, there is no tracking and only technically necessary cookies.</div>
+
+<h3 data-mark="s-backup">Backup</h3>
+<p>The database is <b>backed up automatically every day</b> (by default from 2 a.m.), while the library keeps running, and every backup is checked for damage. The <b>newest 10 backups</b> are kept; the number can be set from 1 to 100, older ones are deleted automatically.</p>
+<ul>
+  <li><span class="ui">Back up now</span> creates a backup immediately – useful before major changes or an update.</li>
+  <li>Every backup can be downloaded or deleted.</li>
+  <li>If a backup fails, a <b>!</b> appears at the menu item and all administrators receive an email.</li>
+  <li><b>Before every version change</b> the program backs up by itself when starting (“before update to X.Y.Z”). The three newest of these backups are kept for 30 days in addition to the daily ones – they are the way back to an earlier version (chapter 6.3). After that, they count like all the others.</li>
+</ul>
+<figure><img src="img/en/37-datensicherung.jpg"><figcaption><b>Fig. 41</b> – Backup with settings, status and existing backups.</figcaption></figure>
+<div class="box warn"><span class="label">Important</span>The backups are stored on the same server. They protect against operating errors and failed updates, not against a disk failure. Have the backup folder copied to another place regularly, e.g. to a NAS.</div>
+
+<!-- ============================================================ 6 -->
+<h2 class="chapter" data-mark="c6"><span class="num">Chapter 6</span>Operation for IT</h2>
+<p class="lead">A short version for setting up the server. All details are in the README in the repository (github.com/soleil0815/catalytix).</p>
+
+<h3 data-mark="s-install">Installation</h3>
+<p>The program is entirely contained in the ready-made image <code>ghcr.io/soleil0815/catalytix</code> (for Intel/AMD and ARM, e.g. Synology or Raspberry Pi) and listens on port <b>9300</b>. The server only holds <code>docker-compose.yml</code>, <code>.env</code> and the data folder <code>./data</code> – no program folder, nothing to unpack or build.</p>
+<pre>mkdir -p /opt/catalytix &amp;&amp; cd /opt/catalytix
+curl -fsSLO https://github.com/soleil0815/catalytix/releases/latest/download/docker-compose.yml
+curl -fsSL  https://github.com/soleil0815/catalytix/releases/latest/download/env.example -o .env
+chmod 600 .env
+docker compose up -d</pre>
+<ul>
+  <li><b>Your own values</b> (port, time zone, database, limit for the automatic sign-out …) belong in the <code>.env</code> – everything in it is optional. Additions such as a NAS drive for backups go into a separate <code>docker-compose.override.yml</code>. Both are never touched by updates.</li>
+  <li><b>First call:</b> open <code>http://SERVER:9300</code> (e.g. <code>http://library.firma.local:9300</code>) and create the local administrator account. You are asked for the <b>setup code</b>: <code>docker compose exec catalytix docker-entrypoint.sh flask --app wsgi setup-code</code>.</li>
+  <li><b>HTTPS:</b> for operation on the internet, the camera and security keys, put the library behind a reverse proxy with a certificate (e.g. Nginx Proxy Manager, Caddy). The proxy must send <code>X-Forwarded-For</code> – the ones mentioned do so by themselves. Do <b>not</b> open port 9300 on the router.</li>
+  <li><b>Built securely:</b> base image, operating-system and Python packages are pinned to exact versions with checksums. Every image is tested and scanned for vulnerabilities before it is published; once a month on patch day (second Tuesday), a security update appears automatically if needed (<code>X.Y.Z-s1</code>, <code>-s2</code> …).</li>
+</ul>
+
+<h3 data-mark="s-update">Update</h3>
+<p><b>With a container manager</b> (Dockhand, Watchtower, Tugtainer …) the library is updated like any other container. Recommendation: schedule updates <b>at night</b> – the library is briefly unavailable while a new version starts. <b>By hand:</b></p>
+<pre>docker compose pull &amp;&amp; docker compose up -d</pre>
+<p><b>Or with <code>update.sh</code></b> (included in the release; put it in the same folder). It does the same and in addition: it remembers the running image as <code>previous</code> and waits until the new version reports itself healthy. <b>If it does not start</b>, it restores the backup from before the update and starts the previous version again (after asking, automatically with <code>-y</code>). If the image brings a newer <code>docker-compose.yml</code>, it puts it in place and keeps the old one as <code>docker-compose.yml.alt</code>.</p>
+<pre>./update.sh                     # newest version (or the one pinned in the .env)
+./update.sh --version=3.1.0     # exactly this version (also a security update 3.1.0-s1)
+./update.sh --load catalytix-3.1.0-amd64.tar.gz   # without internet: image file from the release</pre>
+<div class="box note"><span class="label">What the program does by itself</span>Before a new version adapts the database, it backs it up (“before update to X.Y.Z”; with MySQL/PostgreSQL please back up yourself). If an <b>older</b> version starts on a database that a newer one has already used, it stops with a clear message instead of carrying on with follow-up errors. If the <code>docker-compose.yml</code> on the server is too old, this is noted in the log and, for administrators, on the overview.</div>
+<p><b>Without internet:</b> the release contains the images as files (<code>catalytix-X.Y.Z-amd64.tar.gz</code>, for ARM <code>-arm64</code>) with <code>SHA256SUMS</code>. <code>update.sh --load</code> checks the checksum, loads the image and starts it.</p>
+
+<h3 data-mark="s-zurueck">Pinning a version and going back</h3>
+<p><b>Pinning:</b> enter <code>CATALYTIX_TAG=3.1.0</code> in the <code>.env</code> (or run <code>./update.sh --version=3.1.0</code>) – then the library stays on this version, even with a container manager. <code>CATALYTIX_TAG=latest</code> follows every new version again.</p>
+<p><b>Going back:</b> an older version needs the database from back then. <code>./update.sh --version=X.Y.Z</code> restores the newest backup that this version can read and starts it – it asks first, because everything entered since then is lost. By hand:</p>
+<pre>docker compose stop catalytix
+docker compose run --rm -e CATALYTIX_SKIP_DB_CHECK=1 catalytix flask --app wsgi restore-for-version 3.0.0
+# in the .env: CATALYTIX_TAG=3.0.0
+docker compose up -d</pre>
+
+<h3 data-mark="s-umstieg">Moving from versions before 3.0</h3>
+<p>Up to 2.20, program files were stored on the server (zip package, built locally). Once, in the previous program folder:</p>
+<ol class="steps">
+  <li>Create a backup: <span class="path">Administration → Backup → Back up now</span>.</li>
+  <li>Switch to the image with the <b>previous</b> script: <code>./update.sh --pull</code>. It fetches 3.0, puts the new <code>docker-compose.yml</code>, <code>.env.example</code> and the new <code>update.sh</code> in place and starts.</li>
+  <li>Clear away old program files: <code>./update.sh --cleanup</code>. It shows the list (only known program files such as <code>catalytix/</code>, <code>Dockerfile</code>, old zip packages and locally built images), asks and deletes only these. <code>data/</code>, backups, <code>.env</code>, <code>docker-compose.yml</code> and anything a container has mounted are <b>never</b> touched – not even via links.</li>
+</ol>
+<p>After that, the folder only contains <code>docker-compose.yml</code>, <code>.env</code>, <code>.env.example</code>, <code>update.sh</code> and <code>data/</code>.</p>
+
+<h3 data-mark="s-restore">Restoring</h3>
+<p>To restore a backup, the library is stopped briefly. The current state is backed up automatically beforehand as “before restore”, so a mistake can be undone:</p>
+<pre>docker compose stop catalytix
+docker compose run --rm catalytix flask --app wsgi list-backups
+docker compose run --rm catalytix flask --app wsgi restore-backup catalytix-2026-11-05_020012.db
+docker compose start catalytix</pre>
+<p>For a complete move to another server, take the whole <code>./data</code> folder with you – besides the database it contains covers, logo, certificates and the key with which the two-factor data and the stored AD and mail passwords are encrypted. Database and <code>secret_key</code> always belong together: if the key does not match the database, the program does not start and says so in the log.</p>
+
+<h3 data-mark="s-befehle">Emergency commands</h3>
+<p>Run all commands in the container prefixed with <code>docker compose exec catalytix docker-entrypoint.sh</code> – that way they run with the app's permissions and not as root:</p>
+<table class="plain">
+  <tr><th style="width:52%">Command</th><th>Effect</th></tr>
+  <tr><td><code>flask --app wsgi reset-password admin</code></td><td>set a new password for a local account (re-activates it and lifts a sign-in lock)</td></tr>
+  <tr><td><code>flask --app wsgi reset-2fa admin</code></td><td>reset an account's second factor (also lifts the lock after too many wrong codes)</td></tr>
+  <tr><td><code>flask --app wsgi create-admin emergency</code></td><td>create an additional local administrator account</td></tr>
+  <tr><td><code>flask --app wsgi backup</code></td><td>back up the database immediately</td></tr>
+  <tr><td><code>flask --app wsgi list-backups</code></td><td>list backups (including “before update to …”)</td></tr>
+  <tr><td><code>flask --app wsgi send-reminders</code></td><td>send reminders and overdue notices immediately</td></tr>
+  <tr><td><code>flask --app wsgi apply-retention</code></td><td>apply the retention period immediately</td></tr>
+  <tr><td><code>flask --app wsgi diagnose</code></td><td>write an anonymous diagnostic package to the data folder (<code>data/diagnose/</code>)</td></tr>
+</table>
+<h3 data-mark="s-diagnose">Diagnostic package</h3>
+<p>When something does not work, a diagnostic package helps with troubleshooting. You find it under <span class="path">Settings → Maintenance</span>: choose a period, <span class="ui">Download diagnostic package</span>. The ZIP file contains version and version history, system, HTTPS and proxy, all settings, connection tests (Active Directory, email, Google Books, backup), counts instead of data and the program log of the period.</p>
+<p>The package is <b>always anonymous</b>: names, email and IP addresses, computers, domain and AD paths are replaced by placeholders such as <code>BENUTZER-007</code> or <code>host-02</code>; passwords and keys are never included. The placeholders stay the same permanently. If someone gives you a placeholder, <span class="ui">Look up placeholders</span> shows who or what is behind it – this mapping never leaves the server.</p>
+<figure><img src="img/en/42-wartung.jpg"><figcaption><b>Fig. 42</b> – Settings → Maintenance: diagnostic package and new versions.</figcaption></figure>
+<h3 data-mark="s-versionen">Notice about new versions</h3>
+<p>Once a day, the server asks GitHub whether a newer version has been published – only the request itself is sent, no library data. If that has been the case for a day, administrators see a notice on the <span class="ui">Overview</span> with the new version number, a link <span class="ui">What's new?</span> and the command <code>./update.sh --pull</code>. Anyone who updates automatically (Watchtower, Dockhand) is already on the new version by then and never sees the notice.</p>
+<p><span class="ui">Hide for this version</span> hides it until the next version appears. <span class="path">Settings → Maintenance → New versions</span> shows the installed and the latest version, when the last check took place and whether GitHub could be reached; there you can switch the check off or run it immediately with <span class="ui">Check now</span>. Catalytix never updates itself.</p>
+<figure><img src="img/en/43-neue-version.jpg"><figcaption><b>Fig. 43</b> – Notice on the overview when a newer version is available.</figcaption></figure>
+<div class="box tip"><span class="label">Locked out?</span>If signing in does not work, <code>flask --app wsgi diagnose</code> creates the package via the console; it is then in the data folder under <code>diagnose/</code>.</div>
+<div class="box tip"><span class="label">Version and licence</span>The page <span class="path">About this program</span> (click the version number in the sidebar) shows the version, the licence, the developer (<a href="https://helfi.space">helfi.space</a>) and the link to the source code. The program is free software under the GNU AGPL v3.</div>
+
+<!-- ============================================================ 7 -->
+<h2 class="chapter" data-mark="c7"><span class="num">Chapter 7</span>Frequently asked questions</h2>
+<p class="lead">Short answers to the questions that come up most often in everyday use.</p>
+<table>
+  <tr><th style="width:38%">Question</th><th>Answer</th></tr>
+  <tr><td>Why can't I borrow a book?</td><td>All copies are on loan (then reserve it), it belongs to another group or to the reference-only stock, it is set aside for a reservation, you already have it or have reached the maximum number – or self-checkout is off. The book page states the reason; if in doubt, ask at the circulation desk.</td></tr>
+  <tr><td>How often can I renew?</td><td>By default twice, by 14 days each. After that, the library can renew once more.</td></tr>
+  <tr><td>I don't receive any emails.</td><td>Check under <span class="path">My profile</span> whether an email address is stored and notifications are switched on. Also look in the spam folder.</td></tr>
+  <tr><td>Why am I being signed out?</td><td>After a period without activity, the library signs you out automatically (section 2.3). With <span class="ui">Keep working</span> in the notice beforehand you stay signed in.</td></tr>
+  <tr><td>The camera doesn't start.</td><td>The camera only works via the https address and needs your permission in the browser. At the desk, a USB barcode scanner is more reliable.</td></tr>
+  <tr><td>The YubiKey is not accepted.</td><td>Security keys only apply to the address under which they were set up. Via another address (e.g. the IP), sign in with the authenticator app or a recovery code.</td></tr>
+  <tr><td>I'm asked for the second factor even on site.</td><td>Under <span class="path">Settings → Security → Two-factor authentication</span> the page shows which address the server sees. If it shows your public IP, enter your own internet connection or create an internal DNS entry (see 5.8).</td></tr>
+  <tr><td>A location is misspelt.</td><td>Rename it under <span class="path">Locations</span> – all books there are updated along with it. Old typos are listed under “In the holdings, but not defined” and can be replaced with one click.</td></tr>
+  <tr><td>A book is in the collection twice.</td><td>Increase the number of copies of the original and delete the duplicate entry (only possible if it is not on loan). Since 2.20, newly added books with the same ISBN in the same group are added to the existing entry automatically.</td></tr>
+  <tr><td>My reserved book is ready – what now?</td><td>Borrow it within the collection period (yourself or at the desk). The deadline is shown on the overview; after that, it is the next person's turn.</td></tr>
+  <tr><td>After an update, the library doesn't start.</td><td>With <code>update.sh</code> it goes back to the previous version automatically. Otherwise look in the log (<code>docker compose logs catalytix</code>) and go back if necessary (chapter 6.3).</td></tr>
+  <tr><td>Something was deleted by mistake.</td><td>Restore a backup from the previous day (chapter 6.5). Please note: everything that has happened since then is lost.</td></tr>
+  <tr><td>Who can see my loans?</td><td>You yourself, the librarians of your groups and the administrators. Completed loans are deleted after the retention period.</td></tr>
+</table>
+</body>
+</html>

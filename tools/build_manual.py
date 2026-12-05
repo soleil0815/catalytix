@@ -1,11 +1,15 @@
-"""Build the German user manual PDF from its HTML source.
+"""Build the user manual PDFs (German and English) from their HTML sources.
 
 Usage (from the repository root or anywhere else):
 
-    python3 tools/build_manual.py
+    python3 tools/build_manual.py          # both manuals
+    python3 tools/build_manual.py de       # only the German one (or: en)
 
-Reads docs/manual/handbuch.de.html (+ docs/manual/manual.css, screenshots in docs/manual/img/) and writes
-docs/Handbuch-Catalytix.pdf (A4, backgrounds printed) with Playwright's headless Chromium.
+German:  docs/manual/handbuch.de.html (screenshots in docs/manual/img/)    -> docs/Handbuch-Catalytix.pdf
+English: docs/manual/manual.en.html   (screenshots in docs/manual/img/en/) -> docs/Manual-Catalytix.pdf
+Both use docs/manual/manual.css and are printed on A4 with backgrounds by Playwright's headless Chromium.
+The English manual is a translation of the German one: same chapters, same data-mark keys (tests/test_manual_en_360.py
+checks this) and every button or menu label exactly as in the English interface.
 
 Requirements: the Python package `playwright` with its Chromium (`python3 -m playwright install chromium`) and
 `pypdf` (or, as a fallback, `pdftotext` from poppler-utils) to read the page numbers back. Everything is loaded
@@ -18,9 +22,9 @@ How the table of contents gets its page numbers (two passes):
   2. The numbers are written into the <span data-toc="key"> elements of the table of contents and the page is
      printed again without markers. A last check confirms that the numbers still match.
 
-Screenshots: docs/manual/img/ holds screenshots of a running instance with neutral demo data. When the interface
-changes, take new ones at the same size (1280×800 viewport at 1.5× for full pages, single cards at 2×) and keep
-the file names.
+Screenshots: docs/manual/img/ holds screenshots of a running instance with neutral demo data, docs/manual/img/en/ the
+same screenshots of the English interface (same file names). When the interface changes, take new ones at the same
+size (1280×800 viewport at 1.5× for full pages, single cards at 2×, phones 390×760 at 2×) and keep the file names.
 """
 from __future__ import annotations
 
@@ -34,6 +38,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "docs" / "manual" / "handbuch.de.html"
 OUT = ROOT / "docs" / "Handbuch-Catalytix.pdf"
+SRC_EN = ROOT / "docs" / "manual" / "manual.en.html"
+OUT_EN = ROOT / "docs" / "Manual-Catalytix.pdf"
+MANUALS = {"de": (SRC, OUT), "en": (SRC_EN, OUT_EN)}
 
 MARK = re.compile(r'(<(h[1-6])\b[^>]*\bdata-mark="([a-z][a-z0-9-]*)"[^>]*>)')
 TOC = re.compile(r'(<span\b[^>]*\bdata-toc="([a-z][a-z0-9-]*)"[^>]*>)[^<]*(</span>)')
@@ -51,10 +58,10 @@ def fill_toc(html: str, pages: dict[str, int]) -> str:
     return TOC.sub(lambda m: f"{m.group(1)}{pages.get(m.group(2), '')}{m.group(3)}", html)
 
 
-def render(html: str, pdf: Path) -> None:
+def render(html: str, pdf: Path, src: Path = SRC) -> None:
     from playwright.sync_api import sync_playwright
     # Written next to the source so that manual.css, img/ and the fonts resolve via relative paths.
-    with tempfile.NamedTemporaryFile("w", suffix=".html", dir=SRC.parent, prefix=".render-",
+    with tempfile.NamedTemporaryFile("w", suffix=".html", dir=src.parent, prefix=".render-",
                                      encoding="utf-8", delete=False) as tmp:
         tmp.write(html)
         tmp_path = Path(tmp.name)
@@ -92,30 +99,40 @@ def find_pages(pdf: Path) -> tuple[dict[str, int], int]:
     return pages, len([t for t in texts if t.strip()]) or len(texts)
 
 
-def main() -> None:
-    src = SRC.read_text(encoding="utf-8")
-    wanted = TOC.findall(src)
+def build(src: Path, out: Path) -> None:
+    html = src.read_text(encoding="utf-8")
+    wanted = TOC.findall(html)
     keys = [k for _, k, _ in wanted]
     with tempfile.TemporaryDirectory() as tmp:
         probe = Path(tmp) / "probe.pdf"
         # Pass 1: find the pages. TOC numbers are filled with a placeholder of the final width first,
         # so that the table of contents is laid out exactly as in the final document.
-        render(add_markers(fill_toc(src, {k: 88 for k in keys})), probe)
+        render(add_markers(fill_toc(html, {k: 88 for k in keys})), probe, src)
         pages, _ = find_pages(probe)
         missing = [k for k in keys if k not in pages]
         if missing:
-            sys.exit(f"Headings not found in the PDF: {', '.join(missing)}")
+            sys.exit(f"{src.name}: headings not found in the PDF: {', '.join(missing)}")
         # Check: with the real numbers filled in, nothing moves.
-        render(add_markers(fill_toc(src, pages)), probe)
+        render(add_markers(fill_toc(html, pages)), probe, src)
         again, _ = find_pages(probe)
         if any(again.get(k) != pages[k] for k in keys):
-            sys.exit("Page numbers changed between passes – please check the layout of the table of contents.")
+            sys.exit(f"{src.name}: page numbers changed between passes – please check the layout of the table of "
+                     "contents.")
     # Final pass without markers.
-    render(fill_toc(src, pages), OUT)
-    count = len(page_texts(OUT))
-    print(f"{OUT.relative_to(ROOT)}: {count} pages")
+    render(fill_toc(html, pages), out, src)
+    count = len(page_texts(out))
+    print(f"{out.relative_to(ROOT)}: {count} pages")
     for key in keys:
         print(f"  {pages[key]:>3}  {key}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    langs = list(sys.argv[1:] if argv is None else argv) or list(MANUALS)
+    unknown = [lang for lang in langs if lang not in MANUALS]
+    if unknown:
+        sys.exit(f"Unknown manual: {', '.join(unknown)} (choose from: {', '.join(MANUALS)})")
+    for lang in langs:
+        build(*MANUALS[lang])
 
 
 if __name__ == "__main__":

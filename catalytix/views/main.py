@@ -303,13 +303,29 @@ def setup():
     return render_template("setup.html")
 
 
+def _active_users_count(viewer: User) -> int:
+    """"Aktive Benutzer" tile: all active accounts for admins and librarians of the entire collection; for a
+    group-bound librarian only the active members of their groups (like the other tiles, which only count the
+    books they manage)."""
+    q = User.query.filter(User.active.is_(True))
+    if not viewer.is_global_manager:
+        from ..models import user_groups
+        ids = list(viewer.group_ids) or [-1]
+        q = q.filter(User.id.in_(db.session.query(user_groups.c.user_id).filter(user_groups.c.group_id.in_(ids))))
+    count: int = q.count()
+    return count
+
+
 @bp.route("/")
 @login_required
 def dashboard():
     today = date.today()
     my_loans = (Loan.query.filter_by(user_id=current_user.id, returned_at=None)
                 .order_by(Loan.due_at).all())
-    newest = visible_books_query(current_user).order_by(Book.created_at.desc()).limit(8).all()
+    from sqlalchemy.orm import selectinload
+    from .books import _with_active_loans
+    newest = (visible_books_query(current_user).options(*_with_active_loans(), selectinload(Book.group))
+              .order_by(Book.created_at.desc(), Book.id.desc()).limit(8).all())
     stats, overdue, recent_loans = None, [], []
     if current_user.is_librarian:
         books_q = manageable_books_query(current_user)
@@ -320,8 +336,8 @@ def dashboard():
             "copies": books_q.with_entities(func.coalesce(func.sum(Book.copies), 0)).scalar(),
             "active": active_q.count(),
             "overdue": active_q.filter(Loan.due_at < today).count(),
-            "users": User.query.filter_by(active=True).count(),
-            "groups": Group.query.count(),
+            "users": _active_users_count(current_user),
+            "users_scoped": not current_user.is_global_manager,
         }
         overdue = active_q.filter(Loan.due_at < today).order_by(Loan.due_at).limit(10).all()
         recent_loans = (Loan.query.filter(Loan.book_id.in_(book_ids))

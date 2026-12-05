@@ -8,7 +8,7 @@
   <div class="cover-col">{{ cover(book) }}</div>
   <div>
     <div class="actions" style="justify-content: space-between">
-      <div class="actions">{{ group_badge(book.group) }} {{ avail_badge(book) }}</div>
+      <div class="actions">{{ group_badge(book.group) }} {{ avail_badge(book, current_user) }}</div>
       {% if current_user.can_manage(book) %}
       <div class="actions">
         <a class="btn sm" href="{{ url_for('books.edit', book_id=book.id) }}">{{ icon("edit") }} {{ _("Bearbeiten") }}</a>

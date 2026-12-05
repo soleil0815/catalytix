@@ -926,7 +926,9 @@
     footer: () => T("Enter: alle Treffer im Katalog anzeigen"),
     render: (it) => {
       const meta = [it.authors, it.signature && T("Signatur {s}", {s: it.signature})].filter(Boolean).map(esc).join(" · ");
-      const state = it.available > 0
+      const state = it.held_for_you
+        ? `<span class="badge ok">${esc(T("für Sie zurückgelegt"))}</span>`
+        : it.available > 0
         ? `<span class="badge ok">${esc(T("{n} von {m} frei", {n: it.available, m: it.copies}))}</span>`
         : `<span class="badge">${esc(T("alle verliehen"))}</span>`;
       return `<span class="who"><b>${esc(it.title)}</b> <small>${meta}</small><small>${state}</small></span>`;

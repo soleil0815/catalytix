@@ -63,6 +63,8 @@ user_groups = db.Table(
 
 class Group(Model):
     __tablename__ = "groups"
+    # SQLite: never reuse the ID of a deleted group (existing databases: ensure_sqlite_autoincrement)
+    __table_args__ = {"sqlite_autoincrement": True}
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), unique=True, nullable=False)
     description = db.Column(db.String(500), default="")
@@ -92,6 +94,8 @@ def _app_version() -> str:
 
 class User(UserMixin, Model):
     __tablename__ = "users"
+    # SQLite: never reuse the ID of a deleted account (existing databases: ensure_sqlite_autoincrement)
+    __table_args__ = {"sqlite_autoincrement": True}
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(120), unique=True, nullable=False, index=True)
     display_name = db.Column(db.String(200), default="")
@@ -116,8 +120,9 @@ class User(UserMixin, Model):
     totp_last_step = db.Column(db.Integer, default=0, nullable=False)  # against reuse of a code
     recovery_codes = db.Column(db.Text, default="")       # JSON list of hashed one-time codes
     # Incremented to invalidate all existing sessions and "Remember me" cookies. New accounts start at a random
-    # value (3.5.3): SQLite reuses the ID of a deleted account, and a session of the deleted account ("<id>:0") must
-    # never be valid for the new one.
+    # value (3.5.3): up to 3.5.x SQLite reused the ID of a deleted account, and a session of the deleted account
+    # ("<id>:0") must never be valid for the new one. Since 3.6.0 the users table uses AUTOINCREMENT (no reuse);
+    # the random start stays as a second line of defence.
     auth_epoch = db.Column(db.Integer, default=lambda: _new_epoch(), nullable=False)
     # Language of the UI and e-mails ("" = browser or default language)
     language = db.Column(db.String(5), default="", nullable=False)
@@ -283,9 +288,14 @@ class Book(Model):
         return max(0, (self.copies or 0) - len(self.active_loans) - self.held)
 
     def available_for(self, user: object) -> int:
-        """Available for this person – a copy held for them counts as available."""
-        mine = any(r.status == RES_READY and r.user_id == getattr(user, "id", None) for r in self.reservations)
-        return self.available + (1 if mine else 0)
+        """Available for this person – a copy held for them counts as available. The reference for every other
+        place (catalog badge and filter, search suggestions, desk): there held_book_ids()/held_for_sql()."""
+        return self.available + (1 if self.held_for(user) else 0)
+
+    def held_for(self, user: object) -> bool:
+        """A copy of this book is held for this person (reservation ready)."""
+        uid = getattr(user, "id", None)
+        return uid is not None and any(r.status == RES_READY and r.user_id == uid for r in self.reservations)
 
     @property
     def cover(self) -> str:
@@ -667,6 +677,26 @@ def occupied_counts() -> Any:
             .group_by(both.c.book_id).subquery())
 
 
+def held_book_ids(user: object) -> set[int]:
+    """Books with a copy held for this person (reservation ready) – one query for a whole list. In lists this copy
+    counts as available for the person (like Book.available_for), for everybody else not."""
+    uid = getattr(user, "id", None)
+    if uid is None:
+        return set()
+    return {b for (b,) in db.session.query(Reservation.book_id).filter(
+        Reservation.user_id == uid, Reservation.status == RES_READY)}
+
+
+def held_for_sql(user: object) -> Any:
+    """SQL condition (per Book row): a copy of this book is held for the person – for catalog filters."""
+    from sqlalchemy import exists, false
+    uid = getattr(user, "id", None)
+    if uid is None:
+        return false()
+    return exists().where(Reservation.book_id == Book.id, Reservation.user_id == uid,
+                          Reservation.status == RES_READY)
+
+
 def count_active_loans(user_id: int) -> int:
     return db.session.query(func.count(Loan.id)).filter(
         Loan.user_id == user_id, Loan.returned_at.is_(None)
@@ -781,3 +811,134 @@ def ensure_columns() -> list[str]:
                 raise
             added.append(f"{table.name}.{col.name}")
     return added
+
+
+AUTOINCREMENT_TABLES = ("users", "groups")   # IDs that must never be handed out twice (sessions, links, logs)
+_AUTOINC_SUFFIX = "__autoinc_new"
+
+
+def _autoincrement_ddl(sql: str, table: str, new_name: str) -> str | None:
+    """CREATE TABLE statement of an existing SQLite table, renamed and with "id … PRIMARY KEY AUTOINCREMENT".
+    Works on the stored text so that every column, default, constraint and foreign key stays exactly as it was.
+    None if the statement does not have the expected shape (then nothing is changed)."""
+    import re
+
+    head = re.compile(r'^\s*CREATE\s+TABLE\s+(["`\[]?)' + re.escape(table) + r'(["`\]]?)\s*\(', re.IGNORECASE)
+    m = head.match(sql)
+    if not m or (m.group(1) or m.group(2)) and not (m.group(1) and m.group(2)):
+        return None
+    body = sql[m.end():]
+    col = r'["`\[]?id["`\]]?\s+INTEGER(?:\s+NOT\s+NULL)?'
+    inline = re.compile(r'^(\s*' + col + r'\s+PRIMARY\s+KEY)', re.IGNORECASE)
+    if inline.match(body):           # "id INTEGER NOT NULL PRIMARY KEY" already inline
+        body = inline.sub(r"\1 AUTOINCREMENT", body, count=1)
+    else:
+        first = re.compile(r'^(\s*' + col + r')(\s*,)', re.IGNORECASE)
+        constraint = re.compile(r',\s*PRIMARY\s+KEY\s*\(\s*["`\[]?id["`\]]?\s*\)', re.IGNORECASE)
+        if not first.match(body) or len(constraint.findall(body)) != 1:
+            return None
+        body = first.sub(r"\1 PRIMARY KEY AUTOINCREMENT\2", body, count=1)
+        body = constraint.sub("", body, count=1)
+    return f'CREATE TABLE "{new_name}" (' + body
+
+
+def _sqlite_schema_snapshot(con: Any, tables: tuple[str, ...]) -> dict[str, Any]:
+    """Everything that must survive the rebuild: columns (type, NOT NULL, default, primary key), foreign keys and
+    indexes (unique, partial, columns) of the rebuilt tables, and the stored SQL of every other schema object."""
+    snap: dict[str, Any] = {}
+    for kind, name, tbl, sql in con.execute("SELECT type, name, tbl_name, sql FROM sqlite_master "
+                                            "WHERE name != 'sqlite_sequence'"):
+        if kind == "table" and name in tables:
+            continue
+        if kind == "index" and tbl in tables and name.startswith("sqlite_autoindex_"):
+            continue                 # compared below via index_list (the name carries the table name)
+        snap[f"{kind}:{name}"] = sql
+    for t in tables:
+        snap[f"columns:{t}"] = con.execute(f'PRAGMA table_info("{t}")').fetchall()
+        snap[f"fks:{t}"] = con.execute(f'PRAGMA foreign_key_list("{t}")').fetchall()
+        indexes = []
+        for _seq, name, unique, origin, partial in con.execute(f'PRAGMA index_list("{t}")').fetchall():
+            cols = [r[2] for r in con.execute(f'PRAGMA index_info("{name}")').fetchall()]
+            indexes.append((None if name.startswith("sqlite_autoindex_") else name, unique, origin, partial, cols))
+        snap[f"indexes:{t}"] = sorted(indexes, key=repr)
+    return snap
+
+
+def ensure_sqlite_autoincrement() -> list[str]:
+    """SQLite only: rebuild users and groups with AUTOINCREMENT once, so the ID of a deleted account or group is
+    never handed out again (without it SQLite takes MAX(id)+1 – a just-deleted newest account's ID came back).
+
+    New databases get AUTOINCREMENT from db.create_all() (__table_args__). Runs at start-up under the startup lock,
+    after dbversion.prepare() has made the "vor-<version>" backup. Standard SQLite procedure (foreign keys off, new
+    table, copy, drop, rename, indexes, foreign_key_check) in ONE transaction; if anything does not match (schema
+    differs before/after, foreign key check fails) everything is rolled back and the table stays as it was – the
+    program works the same either way. Idempotent: tables whose SQL already contains AUTOINCREMENT are skipped.
+    MySQL/MariaDB and PostgreSQL never reuse IDs – nothing to do there. Returns the rebuilt tables."""
+    import logging
+
+    log = logging.getLogger(__name__)
+    if db.engine.dialect.name != "sqlite":
+        return []
+    raw = db.engine.raw_connection()
+    con: Any = raw.driver_connection
+    todo: list[tuple[str, str]] = []
+    for table in AUTOINCREMENT_TABLES:
+        row = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone()
+        if row and row[0] and "AUTOINCREMENT" not in row[0].upper():
+            todo.append((table, row[0]))
+    if not todo:
+        raw.close()
+        return []
+    old_isolation = con.isolation_level
+    done: list[str] = []
+    try:
+        if con.in_transaction:
+            con.rollback()
+        con.isolation_level = None               # manual BEGIN/COMMIT; PRAGMA foreign_keys only works outside one
+        con.execute("PRAGMA foreign_keys=OFF")
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            names = tuple(t for t, _sql in todo)
+            before = _sqlite_schema_snapshot(con, names)
+            for table, sql in todo:
+                new_name = table + _AUTOINC_SUFFIX
+                ddl = _autoincrement_ddl(sql, table, new_name)
+                if ddl is None:
+                    log.warning("Table %s: unexpected schema, AUTOINCREMENT not added (IDs of deleted entries can "
+                                "be reused)", table)
+                    continue
+                extra = [r[0] for r in con.execute(
+                    "SELECT sql FROM sqlite_master WHERE tbl_name = ? AND type IN ('index', 'trigger') "
+                    "AND sql IS NOT NULL", (table,))]
+                cols = ", ".join(f'"{r[1]}"' for r in con.execute(f'PRAGMA table_info("{table}")'))
+                con.execute(ddl)
+                con.execute(f'INSERT INTO "{new_name}" ({cols}) SELECT {cols} FROM "{table}"')
+                # Highest ID ever handed out: only MAX(id) is known – SQLite kept no record of deleted rows, and all
+                # references to deleted accounts/groups were removed with them (ON DELETE CASCADE / SET NULL)
+                top = con.execute(f'SELECT COALESCE(MAX(id), 0) FROM "{table}"').fetchone()[0]
+                con.execute(f'DROP TABLE "{table}"')
+                con.execute(f'ALTER TABLE "{new_name}" RENAME TO "{table}"')
+                for stmt in extra:
+                    con.execute(stmt)
+                con.execute("DELETE FROM sqlite_sequence WHERE name IN (?, ?)", (table, new_name))
+                con.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (table, top))
+                done.append(table)
+            after = _sqlite_schema_snapshot(con, names)
+            if after != before:
+                diff = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+                raise RuntimeError(f"schema differs after the rebuild: {', '.join(diff)}")
+            problems = con.execute("PRAGMA foreign_key_check").fetchall()
+            if problems:
+                raise RuntimeError(f"foreign key check failed ({len(problems)} rows)")
+            con.execute("COMMIT")
+        except Exception as exc:  # noqa: BLE001 – never block the start: without AUTOINCREMENT it works as before
+            con.execute("ROLLBACK")
+            log.warning("AUTOINCREMENT for %s not added, nothing changed: %s", ", ".join(t for t, _ in todo), exc)
+            done = []
+    finally:
+        try:
+            con.execute("PRAGMA foreign_keys=ON")
+        finally:
+            con.isolation_level = old_isolation
+            raw.close()
+    return done

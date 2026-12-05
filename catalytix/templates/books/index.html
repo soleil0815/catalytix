@@ -59,7 +59,7 @@
     <a class="book-card" href="{{ url_for('books.detail', book_id=book.id) }}">
       {{ cover(book) }}
       <div><div class="t">{{ book.title }}</div><div class="a">{{ book.authors or "–" }}</div></div>
-      <div class="meta">{{ avail_badge(book) }}</div>
+      <div class="meta">{{ avail_badge(book, current_user) }}</div>
     </a>
     {{ lend_link(book) }}
     </div>
@@ -77,7 +77,7 @@
           <td class="mono nowrap">{{ book.isbn or "–" }}</td>
           <td>{{ group_badge(book.group) }}</td>
           <td>{{ book.location or "–" }}{% if book.signature %} <small>· {{ book.signature }}</small>{% endif %}</td>
-          <td>{{ avail_badge(book) }}</td>
+          <td>{{ avail_badge(book, current_user) }}</td>
           {% if current_user.is_librarian %}<td class="nowrap">{{ lend_link(book) }}</td>{% endif %}
         </tr>
       {% endfor %}

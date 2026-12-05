@@ -365,7 +365,8 @@ class IsbnTests(Base):
     def test_x_not_at_end_is_left_unchanged(self):
         self.assertEqual(isbnlib.to_isbn13("12345X7890"), "12345X7890")
         self.assertEqual(isbnlib.to_isbn13("XXXXXXXXXX"), "XXXXXXXXXX")
-        self.assertEqual(isbnlib.to_isbn13("3-86680-192-X"), "9783866801929")
+        self.assertEqual(isbnlib.to_isbn13("3-16-148410-X"), "9783161484100")
+        self.assertEqual(isbnlib.to_isbn13("3-86680-192-X"), "386680192X")   # 3.6.0: wrong check digit – unchanged
         self.assertIsNone(isbnlib.to_isbn10("978XXXXXXXXXX"))
 
     def test_pages_do_not_crash(self):
@@ -374,9 +375,11 @@ class IsbnTests(Base):
         self.assertEqual(self.c.get("/buecher?q=1X34567890").status_code, 200)
         self.login("biba")
         self.assertEqual(self.c.get("/theke?code=12345X7890").status_code, 200)
-        self.assertEqual(self.c.post(f"/buecher/{b.id}/bearbeiten",
-                                     data={"title": "x", "isbn": "X23456789X", "copies": "1"}).status_code, 302)
-        self.assertEqual(self.c.post("/api/buecher", json={"title": "x", "isbn": "X23456789X"}).status_code, 200)
+        # 3.6.0: not a valid ISBN – rejected with a message instead of being stored
+        r = self.c.post(f"/buecher/{b.id}/bearbeiten", data={"title": "x", "isbn": "X23456789X", "copies": "1"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("keine gültige ISBN", r.get_data(as_text=True))
+        self.assertEqual(self.c.post("/api/buecher", json={"title": "x", "isbn": "X23456789X"}).status_code, 400)
 
 
 # ---------------------------------------------------------------- 6. Catalogue/export without a query per book

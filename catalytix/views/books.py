@@ -26,9 +26,9 @@ from werkzeug.utils import secure_filename
 from .. import isbn as isbnlib
 from ..i18n import _, _n
 from ..i18n import get_locale
-from ..models import (Book, Group, Loan, User, db, get_bool, get_int, get_setting, manageable_books_query,
-                      visible_books_query)
-from . import form_int, form_str, get_by_id, is_digits, librarian_required, parse_id
+from ..models import (Book, Group, Loan, User, db, get_bool, get_int, get_setting, held_book_ids, held_for_sql,
+                      manageable_books_query, visible_books_query)
+from . import form_error, form_int, form_str, get_by_id, is_digits, librarian_required, parse_id
 
 bp = Blueprint("books", __name__)
 log = logging.getLogger(__name__)
@@ -388,7 +388,7 @@ def index():
         if len(clean) >= 4:
             conds.append(Book.isbn.ilike(f"%{clean}%"))
             if len(clean) == 10:
-                conds.append(Book.isbn == isbnlib.to_isbn13(clean))
+                conds.append(Book.isbn.in_(isbnlib.search_forms(clean)))
         query = query.filter(or_(*conds))
     if group == "allgemein":
         query = query.filter(Book.group_id.is_(None))
@@ -400,7 +400,12 @@ def index():
         active = _active_loan_counts()
         lent = func.coalesce(active.c.n, 0)
         query = query.outerjoin(active, active.c.book_id == Book.id)
-        query = query.filter(Book.copies > lent if status == "verfuegbar" else lent > 0)
+        # A copy held for the viewer counts as available for them (like the badge and the book page)
+        mine = held_for_sql(current_user)
+        if status == "verfuegbar":
+            query = query.filter(or_(Book.copies > lent, mine))
+        else:
+            query = query.filter(lent - case((mine, 1), else_=0) > 0)
 
     order = {
         "title": Book.title.asc(), "author": Book.authors.asc(),
@@ -435,14 +440,14 @@ def api_catalog():
         return jsonify({"results": [], "more": False})
     like = f"%{_like_escape(q)}%"
     clean = isbnlib.clean_isbn(q)
-    isbn13 = isbnlib.to_isbn13(clean) if len(clean) in (10, 13) else None
+    isbn13 = isbnlib.search_forms(clean) if len(clean) in (10, 13) else None
     conds = [Book.title.ilike(like, escape="\\"), Book.subtitle.ilike(like, escape="\\"),
              Book.authors.ilike(like, escape="\\"), Book.tags.ilike(like, escape="\\"),
              Book.signature.ilike(like, escape="\\")]
     if len(clean) >= 4:
         conds.append(Book.isbn.ilike(f"%{clean}%"))
     if isbn13:
-        conds.append(Book.isbn == isbn13)
+        conds.append(Book.isbn.in_(isbn13))
     active = _active_loan_counts()
     base = (visible_books_query(current_user)
             .outerjoin(active, active.c.book_id == Book.id)
@@ -450,7 +455,7 @@ def api_catalog():
     # Exact matches (ISBN, call number) always first, then titles starting with the search text
     exact = [func.lower(Book.signature) == q.lower()]
     if isbn13:
-        exact.append(Book.isbn == isbn13)
+        exact.append(Book.isbn.in_(isbn13))
     rows = base.filter(or_(*exact)).order_by(Book.title).limit(SUGGEST_LIMIT).all()
     seen = {b.id for b, _n in rows}
     starts = f"{_like_escape(q)}%"
@@ -458,9 +463,11 @@ def api_catalog():
             .order_by(Book.title.ilike(starts, escape="\\").desc(), Book.title, Book.id)
             .limit(SUGGEST_LIMIT * 2).all())
     rows += rest
+    held = held_book_ids(current_user)       # a copy held for the viewer counts as available for them
     results = [{"id": b.id, "url": url_for("books.detail", book_id=b.id), "title": b.title,
                 "authors": b.authors or "", "signature": b.signature or "",
-                "available": max(0, (b.copies or 0) - n), "copies": b.copies or 0}
+                "available": max(0, (b.copies or 0) - n) + (1 if b.id in held else 0),
+                "held_for_you": b.id in held, "copies": b.copies or 0}
                for b, n in rows[:SUGGEST_LIMIT]]
     return jsonify({"results": results, "more": len(rows) > SUGGEST_LIMIT})
 
@@ -530,14 +537,18 @@ def reading_sample(book_id):
 
 # ---------------------------------------------------------------- Maintenance
 
-def _fill_book(book: Book) -> str | None:
-    """Apply the form; returns an error message (e.g. unknown location) or None."""
+def _fill_book(book: Book) -> list[tuple[str, str]]:
+    """Apply the form; returns the errors as (field, message) – e.g. invalid ISBN, unknown location."""
     from .locations import check as check_location
     previous_location = book.location or ""
     for field, maxlen in TEXT_FIELDS.items():
         setattr(book, field, form_str(field, maxlen))
     book.location, location_error = check_location(form_str("location", 200), previous_location)
-    book.isbn = isbnlib.to_isbn13(isbnlib.clean_isbn(form_str("isbn", 30)))
+    isbn_error = None
+    book.isbn, isbn_ok = isbnlib.for_storage(form_str("isbn", 30), book.isbn or "")
+    if not isbn_ok:     # keep the input in the form (column length), the caller shows the error and saves nothing
+        isbn_error = _("„{isbn}“ ist keine gültige ISBN – Prüfziffer stimmt nicht.", isbn=book.isbn)
+        book.isbn = book.isbn[:20]
     book.description = (request.form.get("description") or "").strip()[:20000]
     book.pages = form_int("pages", None, 1, MAX_PAGES)
     book.copies = form_int("copies", 1, 0, MAX_COPIES)
@@ -546,7 +557,7 @@ def _fill_book(book: Book) -> str | None:
         flash(_("Anzahl der Exemplare kann nicht kleiner als die aktuell verliehenen sein."), "warning")
     gid = request.form.get("group_id")
     book.group_id = _check_group_allowed(parse_id(gid)) if parse_id(gid) else None
-    return location_error
+    return [(f, e) for f, e in (("isbn", isbn_error), ("location", location_error)) if e]
 
 
 def _same_book(book: Book) -> Book | None:
@@ -581,11 +592,12 @@ def _add_copies(same: Book, add: int) -> int:
 def create():
     book = Book(copies=1)
     if request.method == "POST":
-        error = _fill_book(book)
-        if error:
-            flash(error, "error")
+        errors = _fill_book(book)
+        if errors:
+            for field, message in errors:        # the template shows what was typed
+                form_error(field, message)
         elif not book.title:
-            flash(_("Ein Titel ist erforderlich."), "error")
+            form_error("title", _("Ein Titel ist erforderlich."))
         elif (same := _same_book(book)) is not None:
             # Same book (ISBN) already exists in the same group: add copies there instead of creating a duplicate
             added = _add_copies(same, book.copies or 0)
@@ -626,11 +638,14 @@ def edit(book_id):
     book = _get_managed_book(book_id)
     if request.method == "POST":
         old_url = book.cover_url
-        error = _fill_book(book)
-        if error:
-            flash(error, "error")
-        elif not book.title:
-            flash(_("Ein Titel ist erforderlich."), "error")
+        errors = _fill_book(book)
+        if errors or not book.title:
+            db.session.rollback()                # nothing is saved – the form shows what was typed
+            if errors:
+                for field, message in errors:
+                    form_error(field, message)
+            else:
+                form_error("title", _("Ein Titel ist erforderlich."))
         else:
             _apply_cover(book, old_url)
             db.session.commit()
@@ -710,7 +725,10 @@ def api_quick_add():
     book.location, location_error = check_location(str(payload.get("location") or ""))
     if location_error:
         return jsonify({"ok": False, "error": location_error}), 400
-    book.isbn = isbnlib.to_isbn13(isbnlib.clean_isbn(str(payload.get("isbn") or "")))
+    book.isbn, isbn_ok = isbnlib.for_storage(str(payload.get("isbn") or "")[:30])
+    if not isbn_ok:
+        return jsonify({"ok": False, "error": _("„{isbn}“ ist keine gültige ISBN – Prüfziffer stimmt nicht.",
+                                                isbn=book.isbn)}), 400
     book.description = str(payload.get("description") or "")[:20000]
     book.pages = _bounded_int(payload.get("pages"), MAX_PAGES)
     book.copies = _bounded_int(payload.get("copies"), MAX_COPIES) or 1

@@ -83,7 +83,7 @@
   <div class="card stat"><div class="label">{{ icon("book") }} {{ _("Exemplare") }}</div><div class="value">{{ stats.copies }}</div></div>
   <div class="card stat"><div class="label">{{ icon("loan") }} {{ _("Verliehen") }}</div><div class="value">{{ stats.active }}</div></div>
   <div class="card stat {{ 'alert' if stats.overdue }}"><div class="label">{{ icon("alert") }} {{ _("Überfällig") }}</div><div class="value">{{ stats.overdue }}</div></div>
-  <div class="card stat"><div class="label">{{ icon("users") }} {{ _("Aktive Benutzer") }}</div><div class="value">{{ stats.users }}</div></div>
+  <div class="card stat"><div class="label">{{ icon("users") }} {{ _("Aktive Benutzer Ihrer Gruppen") if stats.users_scoped else _("Aktive Benutzer") }}</div><div class="value">{{ stats.users }}</div></div>
 </div>
 {% endif %}
 
@@ -114,7 +114,7 @@
         <a class="book-card" href="{{ url_for('books.detail', book_id=book.id) }}">
           {{ cover(book) }}
           <div><div class="t">{{ book.title }}</div><div class="a">{{ book.authors or "–" }}</div></div>
-          <div class="meta">{{ avail_badge(book) }}</div>
+          <div class="meta">{{ avail_badge(book, current_user) }}</div>
         </a>
         {% endfor %}
       </div>

@@ -13,7 +13,7 @@ from .. import lockout, news
 from ..i18n import _, get_locale
 from ..models import (MIN_PASSWORD_LENGTH, ROLE_ADMIN, Book, Group, Loan, User, db, get_bool, get_setting,
                       manageable_books_query, set_setting, visible_books_query)
-from . import form_str, safe_next
+from . import form_error, form_failed, form_str, safe_next
 from ..logmark import personal
 
 bp = Blueprint("main", __name__)
@@ -96,7 +96,7 @@ def retire_account(user: User) -> None:
     if user.active:
         user.ldap_gone_at = user.ldap_gone_at or datetime.now()
     user.active = False
-    user.auth_epoch = (user.auth_epoch or 0) + 1
+    user.end_all_sessions()
     db.session.flush()
     log.warning("AD account %s belongs to a different person than before (new AD identifier) – old account "
                 "retired as %s", personal(old), personal(user.username))
@@ -251,6 +251,8 @@ def login():
 @bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
+    from .. import sessions
+    sessions.end_current()      # 3.6.0: a copy of the session cookie is no longer valid either
     for k in ("mfa_ok", "mfa_skipped", "mfa_setup", "mfa_pending", "show_new_codes", "totp_setup",
               "webauthn_state", "webauthn_reg_state", "ldap_ok_at"):
         session.pop(k, None)
@@ -298,9 +300,25 @@ def setup():
             setupcode.remove()
             lockout.clear(key)
             login_user(admin)
+            import time
+            from .security import AUTH_AT_KEY
+            session[AUTH_AT_KEY] = int(time.time())   # password just set: may set up 2FA right away
             flash(_("Willkommen! Die Bibliothek ist eingerichtet."), "success")
             return redirect(url_for("main.dashboard"))
     return render_template("setup.html")
+
+
+def _active_users_count(viewer: User) -> int:
+    """"Aktive Benutzer" tile: all active accounts for admins and librarians of the entire collection; for a
+    group-bound librarian only the active members of their groups (like the other tiles, which only count the
+    books they manage)."""
+    q = User.query.filter(User.active.is_(True))
+    if not viewer.is_global_manager:
+        from ..models import user_groups
+        ids = list(viewer.group_ids) or [-1]
+        q = q.filter(User.id.in_(db.session.query(user_groups.c.user_id).filter(user_groups.c.group_id.in_(ids))))
+    count: int = q.count()
+    return count
 
 
 @bp.route("/")
@@ -309,7 +327,10 @@ def dashboard():
     today = date.today()
     my_loans = (Loan.query.filter_by(user_id=current_user.id, returned_at=None)
                 .order_by(Loan.due_at).all())
-    newest = visible_books_query(current_user).order_by(Book.created_at.desc()).limit(8).all()
+    from sqlalchemy.orm import selectinload
+    from .books import _with_active_loans
+    newest = (visible_books_query(current_user).options(*_with_active_loans(), selectinload(Book.group))
+              .order_by(Book.created_at.desc(), Book.id.desc()).limit(8).all())
     stats, overdue, recent_loans = None, [], []
     if current_user.is_librarian:
         books_q = manageable_books_query(current_user)
@@ -320,8 +341,8 @@ def dashboard():
             "copies": books_q.with_entities(func.coalesce(func.sum(Book.copies), 0)).scalar(),
             "active": active_q.count(),
             "overdue": active_q.filter(Loan.due_at < today).count(),
-            "users": User.query.filter_by(active=True).count(),
-            "groups": Group.query.count(),
+            "users": _active_users_count(current_user),
+            "users_scoped": not current_user.is_global_manager,
         }
         overdue = active_q.filter(Loan.due_at < today).order_by(Loan.due_at).limit(10).all()
         recent_loans = (Loan.query.filter(Loan.book_id.in_(book_ids))
@@ -339,9 +360,10 @@ def dashboard():
     compose_old = composefile.outdated() if current_user.is_admin else None
     from .. import twofa
     passkey_hint = twofa.passkey_hint(current_user)
-    # adding a factor needs a confirmed second factor in this session (see security._may_manage) – otherwise the
-    # suggestion leads to the security page, which asks for it
-    passkey_inline = passkey_hint and (bool(session.get("mfa_ok")) or not current_user.has_2fa)
+    # adding a factor needs a confirmed second factor in this session and (3.6.0) a recent sign-in or confirmation
+    # (see security.may_manage) – otherwise the suggestion leads to the security page, which asks for it
+    from .security import may_manage
+    passkey_inline = passkey_hint and may_manage()
     from .. import updatecheck
     update_notice = updatecheck.notice(current_user)
     return render_template("dashboard.html", update_notice=update_notice, my_loans=my_loans, newest=newest, stats=stats,
@@ -360,32 +382,35 @@ def profile():
             abort(400)
         name = form_str("display_name", 200)
         if not name:
-            flash(_("Bitte einen Namen angeben."), "error")
+            form_error("display_name", _("Bitte einen Namen angeben."), form="data")
+        else:
+            current_user.display_name = name
+            if _apply_email(form_str("email", 200), form="data"):
+                db.session.commit()
+                flash(_("Ihre Daten wurden gespeichert."), "success")
+        if not form_failed("data"):
             return redirect(url_for("main.profile"))
-        current_user.display_name = name
-        if _apply_email(form_str("email", 200)):
-            db.session.commit()
-            flash(_("Ihre Daten wurden gespeichert."), "success")
-        return redirect(url_for("main.profile"))
+        # rejected: show the page again with the error at the field and what was typed
     if action == "notify":
         current_user.email_notifications = bool(request.form.get("email_notifications"))
         if current_user.auth_source == "local" and "email" in request.form:
-            if not _apply_email(form_str("email", 200)):
+            if not _apply_email(form_str("email", 200), form="notify"):
                 return redirect(url_for("main.profile"))
         db.session.commit()
         flash(_("Benachrichtigungen gespeichert."), "success")
         return redirect(url_for("main.profile"))
-    if request.method == "POST":
+    if request.method == "POST" and action != "data":
         if current_user.auth_source != "local":
             abort(400)
         current = request.form.get("current") or ""
         new = request.form.get("new") or ""
         if not current_user.check_password(current):
-            flash(_("Das aktuelle Passwort ist falsch."), "error")
+            form_error("current", _("Das aktuelle Passwort ist falsch."), form="password")
         elif len(new) < MIN_PASSWORD_LENGTH:
-            flash(_("Das neue Passwort muss mindestens {n} Zeichen haben.", n=MIN_PASSWORD_LENGTH), "error")
+            form_error("new", _("Das neue Passwort muss mindestens {n} Zeichen haben.", n=MIN_PASSWORD_LENGTH),
+                       form="password")
         elif new != request.form.get("new2"):
-            flash(_("Die neuen Passwörter stimmen nicht überein."), "error")
+            form_error("new2", _("Die neuen Passwörter stimmen nicht überein."), form="password")
         else:
             current_user.set_password(new)   # signs out all other devices …
             db.session.commit()
@@ -404,27 +429,28 @@ def profile():
                            max_ext=int(get_setting("max_extensions") or 0))
 
 
-def _apply_email(mail: str) -> bool:
+def _apply_email(mail: str, form: str = "data") -> bool:
     """Apply a new email address for a local account – with the same rules as for registration.
 
-    False: not applied (error reported or confirmation link sent) – the caller only redirects."""
+    False: not applied – either rejected (form_error at the field "email", nothing saved) or a confirmation
+    link was sent (the other changes are saved)."""
     from ..mailer import valid_email
     if mail and not valid_email(mail):
         db.session.rollback()
-        flash(_("Bitte eine gültige E-Mail-Adresse eingeben."), "error")
+        form_error("email", _("Bitte eine gültige E-Mail-Adresse eingeben."), form=form)
         return False
     changed = bool(mail) and mail.lower() != (current_user.email or "").lower()
     if changed and User.query.filter(func.lower(User.email) == mail.lower(),
                                      User.id != current_user.id).first() is not None:
         db.session.rollback()
-        flash(_("Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet."), "error")
+        form_error("email", _("Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet."), form=form)
         return False
     if current_user.self_registered and changed:
         from .register import _allowed_domain, needs_verification, send_email_change
         if not _allowed_domain(mail):
             # same rule as for registration
             db.session.rollback()
-            flash(_("Diese E-Mail-Adresse ist für Ihr Konto nicht erlaubt."), "error")
+            form_error("email", _("Diese E-Mail-Adresse ist für Ihr Konto nicht erlaubt."), form=form)
             return False
         if needs_verification():
             # as with registration: only after confirmation via the new address (other changes apply immediately)

@@ -2,6 +2,47 @@
 
 The current version is shown at the bottom left of the sidebar after signing in. German version: [CHANGELOG.md](CHANGELOG.md).
 
+## 3.6.0 – 2026-12-05
+Suggestions from the code audit December 2026.
+
+**Security**
+- **Signing out also ends the sign-in on the server:** every sign-in is recorded in the database. A copied session
+  cookie no longer works after "Sign out". *Profile → Security* lists the signed-in devices; each can be signed out on
+  its own. Locking an account now also ends its sign-ins. Sessions from 3.5.x are taken over during the first week
+  after the update – nobody is signed out by the update; signing out of such a session signs out all devices (so
+  copies of the old cookie end too).
+- **Changing sign-in factors needs a fresh confirmation:** passkeys and security keys, the authenticator app and
+  recovery codes can only be changed up to 10 minutes after signing in or after a confirmation (password or Windows
+  password, or the second factor).
+- Passkey and security-key requests are valid only once (not repeatable even with an old cookie). A key cannot belong
+  to two accounts; registration errors no longer reveal details.
+- SQLite no longer reuses the numbers of users and groups. Existing databases are converted once at the first start
+  (after the automatic "before 3.6.0" backup).
+
+**New**
+- **Undo at the lending desk:** a loan or return can be undone for 10 minutes – by the person who recorded it, and
+  only as long as nothing has changed. A reservation fulfilled by it becomes valid again. Emails already sent cannot
+  be recalled.
+- **English manual** with its own source and English screenshots, up to date (until now as of 3.0).
+
+**Improved**
+- **Tables as cards on phones:** loans, users, backups, email log and the catalogue list view – the main action is
+  reachable without scrolling sideways.
+- **Errors at the field:** users, groups, locations, books and the profile show errors below the affected field; the
+  input is kept, also when editing.
+- **Held for you:** a copy held for someone counts as available for that person everywhere (catalogue, filters,
+  search, desk), and for nobody else.
+- **ISBN check digit:** new or changed ISBNs are checked; a wrong check digit is rejected with a message. ISBNs
+  already stored stay unchanged.
+- Overview for group librarians: "Active users in your groups" only counts their own groups.
+
+**Fixed**
+- Log: cleaning up unconfirmed registrations and expired reservations reported wrong numbers.
+
+**Internal**
+- Type checking (mypy) strict for `sessions.py` too. New tables `user_sessions` and `webauthn_used_challenges` (only
+  counted in the diagnostic package).
+
 ## 3.5.3 – 2026-12-05
 Code audit December 2026.
 

@@ -174,7 +174,8 @@ class TwoFaFlowTests(unittest.TestCase):
         self.assertIn("Sicherheitsschlüssel", html)
 
     def test_webauthn_begin_returns_options(self):
-        self.login("lena")
+        # 3.6.0: sign in at the same address – adding a key needs the recent sign-in recorded in its session cookie
+        self.c.post("/login", data={"username": "lena", "password": "geheim123"}, base_url="https://bib.example.de")
         r = self.c.post("/profil/sicherheit/schluessel/start", json={}, base_url="https://bib.example.de")
         opts = r.json["options"]["publicKey"]
         self.assertEqual(opts["rp"]["id"], "bib.example.de")

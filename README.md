@@ -1,6 +1,6 @@
 # Catalytix
 
-**Version 3.5.3** – see [CHANGELOG.en.md](CHANGELOG.en.md) for changes ([German](CHANGELOG.md)). · [Deutsche Version](README.de.md) · Developed by [helfi.space](https://helfi.space)
+**Version 3.6.0** – see [CHANGELOG.en.md](CHANGELOG.en.md) for changes ([German](CHANGELOG.md)). · [Deutsche Version](README.de.md) · Developed by [helfi.space](https://helfi.space)
 
 Web-based library management with ISBN scanning, lending, groups and sign-in via Active Directory (Windows Server or Samba). Free software under the [GNU AGPL v3](#license). “Catalytix” is the project name – the interface only shows the name of your library.
 
@@ -12,7 +12,7 @@ Web-based library management with ISBN scanning, lending, groups and sign-in via
 - **Locations** – fixed list of shelves and rooms; picked from a list instead of typed when adding books.
 - **Quick capture** – scan one ISBN after another; accept new titles with one click, or add a copy to an existing title. Adding an existing book again (same ISBN, same group) adds the copies to it instead of creating a second entry.
 - **Search as you type** – matching books (search box at the top) and people (circulation desk) appear while typing.
-- **Lending** – self-checkout, lending straight from the catalogue, a circulation desk optimised for scanners, returns, renewals, overdue tracking, loan limits, optional **reservations** of books on loan with a queue and collection period.
+- **Lending** – self-checkout, lending straight from the catalogue, a circulation desk optimised for scanners (with **undo** for 10 minutes after lending or returning), returns, renewals, overdue tracking, loan limits, optional **reservations** of books on loan with a queue and collection period.
 - **Groups** – each group has its own collection; members can only borrow books of their groups (plus "general" books). A group can be **reference only**: its books are in the catalogue but are neither lent out nor reserved.
 - **Roles** – reader, librarian, administrator. The local admin account always works.
 - **Self-registration** (optional, off by default) – with admin approval, e-mail verification and domain restrictions.
@@ -332,6 +332,10 @@ docker compose exec catalytix docker-entrypoint.sh flask --app wsgi reset-2fa ad
 
 **Signed in on the LAN without a second factor** (with “no two-factor prompt” or “not mandatory”): users who have set up 2FA must confirm their second factor before changing factors or recovery codes or making security-relevant changes in the administration – creating/editing/deleting/approving users, resetting 2FA, lifting locks, settings, Active Directory, email delivery, and creating, downloading and deleting backups. Catalytix then asks for the code and returns to the page. Branding and groups can still be changed without confirmation.
 
+**Signed-in devices and sign-out (from 3.6.0):** every sign-in is also recorded on the server. "Sign out" really ends it – a copied session cookie no longer works afterwards. Under *Profile → Security* everyone sees their signed-in devices (this device / other device, signed in, last active, internal or from outside) and can sign out each one. Changing a password, "sign out all other devices", resetting 2FA, locking an account and restoring a backup end the affected sign-ins. Sessions from 3.5.x are taken over during the first week after the update; signing out of such a session signs out all devices.
+
+**Changing sign-in factors needs a fresh confirmation (from 3.6.0):** adding or removing a passkey or security key, setting up or removing the authenticator app and new recovery codes are only possible up to 10 minutes after signing in or after confirming with the password (AD accounts: the Windows password) or the second factor. Someone at an unlocked computer cannot quietly add their own passkey.
+
 Technical details: TOTP according to RFC 6238 (secrets stored encrypted, codes cannot be reused), WebAuthn via Yubico's `fido2` library including signature-counter checks, lockout after repeated failures, the second step expires after 5 minutes. In addition there is a per-username limit across all addresses (40 failures in 15 minutes from outside, 100 on the internal network); after 10 wrong second-factor codes the password must be entered again. Anyone who signed in on the LAN without a second factor must confirm it under *Profil → Sicherheit* (Profile → Security) before changing factors or recovery codes (first-time setup excepted).
 
 ## E-mail notifications
@@ -566,7 +570,7 @@ python -m unittest discover -s tests -v
 
 **Type checking (mypy):** introduced step by step. `mypy.ini` strictly checks the modules where errors do the most
 damage – currently `backup.py`, `netzone.py`, `proxy.py`, `models.py` (permission checks), `dbversion.py` (database version on
-updates), `composefile.py`, `lockout.py` (sign-in lock), `autologout.py` (automatic sign-out), `reading_sample.py`, `twofa.py` (two-factor sign-in, passkeys), `ldap_auth.py` (Active Directory), `reservations.py` (reservation queue) and the build chain in `tools/`. This check must pass on every pull request. `mypy-report.ini` checks all modules and only lists the
+updates), `composefile.py`, `lockout.py` (sign-in lock), `autologout.py` (automatic sign-out), `reading_sample.py`, `twofa.py` (two-factor sign-in, passkeys), `ldap_auth.py` (Active Directory), `reservations.py` (reservation queue), `sessions.py` (server-side sign-in records) and the build chain in `tools/`. This check must pass on every pull request. `mypy-report.ini` checks all modules and only lists the
 findings in the summary of the CI run, without failing it. Every audit and every version moves more modules into
 the strict list.
 

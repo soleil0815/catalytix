@@ -589,18 +589,21 @@ def cleanup_unverified(days: int = 7) -> int:
                               User.created_at < limit).all()
     from .retention import OpenLoans, delete_user
     books = []
+    deleted = 0
     for u in stale:
         if not u.active_loans:
             try:
                 books += delete_user(u)   # also with completed loans (otherwise IntegrityError)
             except OpenLoans:             # lent in the meantime: keep the account
                 continue
+            deleted += 1
     if stale:
         db.session.commit()
         from .reservations import promote_after_delete
         promote_after_delete(books)
-        log.info("%d unconfirmed registration(s) deleted", len(stale))
-    return len(stale)
+    if deleted:
+        log.info("%d unconfirmed registration(s) deleted", deleted)
+    return deleted
 
 
 _scheduler_started = False

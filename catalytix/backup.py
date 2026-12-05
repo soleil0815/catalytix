@@ -228,6 +228,11 @@ def restore_backup(name: str) -> Path | None:
             t.commit()
         except sqlite3.Error:
             pass    # very old database without the column – it has no session generations to restore
+        try:
+            t.execute("DELETE FROM user_sessions")    # 3.6.0: server-side session records of the restored state
+            t.commit()
+        except sqlite3.Error:
+            pass    # backup from before 3.6 – the table is created at the next start
     finally:
         s.close()
         t.close()

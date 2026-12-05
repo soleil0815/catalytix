@@ -40,12 +40,41 @@ def is_valid_isbn(isbn: str) -> bool:
 
 
 def to_isbn13(isbn: str) -> str:
+    """ISBN-10 → ISBN-13; anything else unchanged. An ISBN-10 with a wrong check digit also stays unchanged:
+    computing a new check digit would turn a typo into a valid-looking but different ISBN."""
     isbn = clean_isbn(isbn)
-    if not re.fullmatch(r"\d{9}[\dX]", isbn):   # e.g. "X" in the middle of the code: leave unchanged
+    if not re.fullmatch(r"\d{9}[\dX]", isbn) or not is_valid_isbn(isbn):   # e.g. "X" in the middle: unchanged
         return isbn
     core = "978" + isbn[:9]
     total = sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(core))
     return core + str((10 - total % 10) % 10)
+
+
+def search_forms(isbn: str) -> list[str]:
+    """Stored forms an ISBN typed or scanned in a search can have: the ISBN-13 – and, for an ISBN-10 with a wrong
+    check digit, also what versions before 3.6 stored for it (ISBN-13 with a recomputed check digit)."""
+    isbn = clean_isbn(isbn)
+    forms = [to_isbn13(isbn)]
+    if re.fullmatch(r"\d{9}[\dX]", isbn) and not is_valid_isbn(isbn):
+        core = "978" + isbn[:9]
+        total = sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(core))
+        forms.append(core + str((10 - total % 10) % 10))
+    return forms
+
+
+def for_storage(raw: str, previous: str = "") -> tuple[str, bool]:
+    """ISBN as entered in a form → (value to store, valid). Empty input is fine (no ISBN). A valid ISBN-10 or
+    ISBN-13 is stored as ISBN-13. An unchanged existing value is kept as it is even if it is not valid (entered with
+    an older version – never changed silently). Invalid input: (raw input, False) – the caller shows an error."""
+    raw = (raw or "").strip()
+    if not raw:
+        return "", True
+    clean = clean_isbn(raw)
+    if previous and clean == clean_isbn(previous):
+        return previous, True
+    if not is_valid_isbn(clean):
+        return raw, False
+    return to_isbn13(clean), True
 
 
 def to_isbn10(isbn13: str) -> str | None:

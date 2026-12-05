@@ -8,6 +8,7 @@
 <ul>
   <li>If the ISBN already exists, the app tells you. If you still save the book in the <b>same group</b>, it is not created twice: the copies you entered are added to the existing book and you end up on its page. The other details in the form are not applied – change them there with <span class="ui">Edit</span> if needed. In a different group a separate entry is created.</li>
   <li>Only the <b>title</b> is required. Without an ISBN, fill everything in by hand.</li>
+  <li><b>Check digit:</b> the ISBN is checked when you save (ISBN-10 and ISBN-13). If the check digit is wrong, nothing is saved and your entry stays in the field so you can correct it. An ISBN-10 is stored as ISBN-13. An invalid ISBN already stored by an older version is kept unchanged when editing, as long as you do not change it.</li>
   <li><b>Cover:</b> enter an image URL or upload your own photo (JPG, PNG, WEBP, GIF). It is re-saved and metadata is removed.</li>
   <li><b>Location:</b> if locations are defined under <span class="ui">Locations</span>, you pick from a list; otherwise you type freely.</li>
 </ul>

@@ -206,6 +206,11 @@ textarea { min-height: 110px; resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .field { margin-bottom: 16px; }
 .field .hint { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+/* Error directly at the field (views/__init__.py form_error) */
+.field-error { font-size: 13px; font-weight: 600; color: var(--danger); margin-top: 5px; display: flex; gap: 6px; align-items: flex-start; }
+.field-error::before { content: "!"; flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; background: var(--danger); color: var(--card); font-size: 11px; font-weight: 700; }
+input[aria-invalid=true], select[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--danger); }
+input[aria-invalid=true]:focus, select[aria-invalid=true]:focus, textarea[aria-invalid=true]:focus { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 .form-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 16px; }
 .span-1 { grid-column: span 1; } .span-2 { grid-column: span 2; } .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
 .check { display: flex; align-items: flex-start; gap: 10px; font-weight: 500; color: var(--ink); font-size: 14.5px; margin-bottom: 12px; cursor: pointer; }
@@ -235,6 +240,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .notice.ok { background: var(--ok-soft); }
 .notice.accent { background: var(--accent-soft); }
 .update-notice { flex-wrap: wrap; align-items: center; }
+.desk-undo { align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.desk-undo .grow { flex: 1 1 240px; min-width: 0; }
+.desk-undo small { display: block; margin-top: 3px; }
 .update-notice .grow { flex: 1 1 260px; min-width: 0; }
 .update-notice small { display: block; margin-top: 4px; }
 
@@ -251,6 +259,25 @@ td.actions-cell { text-align: right; white-space: nowrap; }
 .cell-book b { display: block; font-weight: 600; }
 .cell-user { display: flex; align-items: center; gap: 10px; }
 .empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+/* Phones: tables with class "cards-sm" become one card per row – the column header is shown as a label
+   (data-label, translated in the template) and the actions sit at the bottom of the card, without horizontal
+   scrolling. Desktop is unchanged. */
+@media (max-width: 560px) {
+  table.cards-sm, table.cards-sm tbody, table.cards-sm tr, table.cards-sm td { display: block; width: 100%; }
+  table.cards-sm thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  table.cards-sm tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  table.cards-sm tr:last-child { border-bottom: 0; }
+  table.cards-sm td { padding: 3px 0; border-bottom: 0; white-space: normal; text-align: left; }
+  /* label on the left, the cell's content flows normally on the right (several badges stay side by side) */
+  table.cards-sm td[data-label] { position: relative; padding-left: calc(36% + 10px); min-height: 26px; }
+  table.cards-sm td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 6px; width: 36%; font: 600 11.5px var(--font); line-height: 1.3; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+  table.cards-sm td.cell-main { padding-bottom: 6px; }
+  table.cards-sm td.actions-cell, table.cards-sm td.card-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
+  table.cards-sm td.actions-cell:not(:has(*)), table.cards-sm td.card-actions:not(:has(*)) { display: none; }
+  table.cards-sm td.empty { text-align: center; padding: 30px 0; }
+  table.cards-sm tbody tr:hover td { background: none; }
+  table.cards-sm .cell-book { min-width: 0; }
+}
 .empty svg { width: 38px; height: 38px; color: var(--line-2); margin-bottom: 10px; }
 
 /* ------------------------------------------------------------ Books */

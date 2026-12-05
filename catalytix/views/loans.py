@@ -3,16 +3,17 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import func, or_, update
+from sqlalchemy import delete, func, or_, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import contains_eager
 
 from .. import isbn as isbnlib
 from ..i18n import _, format_day
-from ..models import (Book, Loan, User, count_active_loans, db, default_due_date, get_bool, get_int, get_setting,
-                      lendable_books, manageable_books_query)
+from ..models import (RES_DONE, RES_READY, RES_WAITING, Book, Loan, Reservation, User, count_active_loans, db,
+                      default_due_date, get_bool, get_int, get_setting, held_book_ids, lendable_books,
+                      manageable_books_query)
 from ..mailer import notify_loan, notify_return, send_manual_reminder
 from .. import people, reservations
 from . import get_by_id, librarian_required, parse_id, safe_next
@@ -301,7 +302,7 @@ def _find_books(code: str, exact_only: bool = False):
         return found
     clean = isbnlib.clean_isbn(code)
     if len(clean) in (10, 13):
-        found = base.filter(Book.isbn == isbnlib.to_isbn13(clean)).all()
+        found = base.filter(Book.isbn.in_(isbnlib.search_forms(clean))).all()
         if found:
             return found
     if code.startswith("#") and parse_id(code[1:]):
@@ -347,14 +348,13 @@ def desk():
             if not current_user.can_manage(loan.book):
                 abort(403)
             if loan.returned_at is None:
-                flash(return_loan(loan), "success")
+                _desk_return(loan)
             return redirect(url_for("loans.desk", modus="rueckgabe"))
         if mode == "ausleihe" and request.form.get("book_id") and borrower:
             book = get_by_id(Book, parse_id(request.form.get("book_id")) or 0) or abort(404)
             if not current_user.can_manage(book):
                 abort(403)
-            ok, msg, _person = people.lend_to(book, borrower)
-            flash(msg, "success" if ok else "error")
+            _desk_lend(book, borrower)
             return redirect(url_for("loans.desk", modus="ausleihe", benutzer=borrower.username))
 
     if code:
@@ -373,11 +373,10 @@ def desk():
             loans = [l for b in books for l in b.active_loans]
             exact_loans = [l for b in exact for l in b.active_loans]
             if auto and len(exact_loans) == 1:
-                flash(return_loan(exact_loans[0]), "success")
+                _desk_return(exact_loans[0])
                 return redirect(url_for("loans.desk", modus="rueckgabe", auto="1"))
         elif mode == "ausleihe" and borrower and auto and len(exact) == 1:
-            ok, msg, _person = people.lend_to(exact[0], borrower)
-            flash(msg, "success" if ok else "error")
+            _desk_lend(exact[0], borrower)
             return redirect(url_for("loans.desk", modus="ausleihe", benutzer=borrower.username, auto="1"))
         if not books and not code_flashed:
             flash(_("Kein Buch zu „{code}“ gefunden.", code=code), "error")
@@ -394,12 +393,209 @@ def desk():
     borrower_ready = []    # reservations held for the person – lend directly here
     if borrower is not None and not isinstance(borrower, people.Candidate) and reservations.enabled():
         borrower_ready = [r for r in reservations.ready_for(borrower) if current_user.can_manage(r.book)]
-    return render_template("loans/desk.html", mode=mode, code=code, books=books, loans=loans,
+    return render_template("loans/desk.html", mode=mode, code=code, books=books, loans=loans, undo=_undo_offer(),
                            borrower=borrower, borrower_loans=borrower_loans, borrower_ready=borrower_ready,
                            is_candidate=isinstance(borrower, people.Candidate),
                            borrower_groups=borrower_groups,
                            user_q=user_q,
                            auto=request.form.get("auto", "") if request.method == "POST" else request.args.get("auto", "1"))
+
+
+# ---------------------------------------------------------------- Undo at the desk
+#
+# After a lend or a return at the desk the success message offers "Rückgängig" – for the librarian who did it, within
+# UNDO_MINUTES and only while nothing has happened to the loan or the copy since. Everything is checked again from the
+# database under the book lock (lock_book), so two librarians or two tabs cannot get in each other's way. The session
+# only remembers which message to show; it grants nothing.
+
+UNDO_MINUTES = 10
+UNDO_KINDS = ("ausleihe", "rueckgabe")
+_RES_WINDOW = timedelta(minutes=2)    # the reservation fulfilled by a lend is closed in the same transaction
+
+
+def _offer_undo_after(kind: str, loan: Loan | None, msg: str) -> None:
+    """Desk success: show the message with an undo button (or as a plain toast if there is nothing to undo)."""
+    if loan is None:
+        session.pop("desk_undo", None)
+        flash(msg, "success")
+        return
+    session["desk_undo"] = {"kind": kind, "loan": loan.id, "msg": msg}
+
+
+def _desk_lend(book: Book, borrower) -> None:
+    ok, msg, person = people.lend_to(book, borrower)
+    if not ok:
+        flash(msg, "error")
+        return
+    loan = None
+    if person is not None:
+        loan = (Loan.query.filter(Loan.book_id == book.id, Loan.user_id == person.id, Loan.returned_at.is_(None),
+                                  Loan.issued_by_id == current_user.id).order_by(Loan.id.desc()).first())
+    _offer_undo_after("ausleihe", loan, msg)
+
+
+def _desk_return(loan: Loan) -> None:
+    msg = return_loan(loan)          # refreshes the loan: returned_by shows whether this request checked it in
+    mine = loan.returned_by_id == current_user.id and loan.returned_at is not None
+    # copy already held for a reservation (promote in return_loan): undo would be refused – don't offer it
+    readied = mine and db.session.query(Reservation.id).filter(Reservation.book_id == loan.book_id,
+                                                               Reservation.ready_at >= loan.returned_at).first()
+    _offer_undo_after("rueckgabe", loan if mine and not readied else None, msg)
+
+
+def _within_window(when: datetime | None) -> bool:
+    return when is not None and timedelta(0) <= datetime.now() - when <= timedelta(minutes=UNDO_MINUTES)
+
+
+def _undo_offer() -> dict | None:
+    """The last desk action of this session, if it can (probably) still be undone – checked for real on POST."""
+    info = session.get("desk_undo")
+    if not isinstance(info, dict) or info.get("kind") not in UNDO_KINDS:
+        return None
+    loan = get_by_id(Loan, info.get("loan"))
+    if loan is None:
+        session.pop("desk_undo", None)
+        return None
+    if info["kind"] == "ausleihe":
+        alive = loan.issued_by_id == current_user.id and loan.returned_at is None and _within_window(loan.loaned_at)
+        since = loan.loaned_at
+    else:
+        alive = loan.returned_by_id == current_user.id and _within_window(loan.returned_at)
+        since = loan.returned_at
+    if not alive:
+        session.pop("desk_undo", None)
+        return None
+    return {"kind": info["kind"], "loan_id": loan.id, "msg": str(info.get("msg") or ""),
+            "until": since + timedelta(minutes=UNDO_MINUTES)}
+
+
+def _fulfilled_reservation(loan: Loan) -> Reservation | None:
+    """The reservation that this lend fulfilled (reservations.fulfil_on_loan, same transaction)."""
+    return (Reservation.query.filter(Reservation.book_id == loan.book_id, Reservation.user_id == loan.user_id,
+                                     Reservation.status == RES_DONE,
+                                     Reservation.closed_at >= loan.loaned_at - _RES_WINDOW,
+                                     Reservation.closed_at <= loan.loaned_at + _RES_WINDOW)
+            .order_by(Reservation.closed_at.desc(), Reservation.id.desc()).first())
+
+
+def undo_lend(loan: Loan) -> tuple[bool, str]:
+    """Take back a lend: delete the still unchanged loan and reopen the reservation it fulfilled."""
+    if loan.issued_by_id != current_user.id:
+        return False, _("Rückgängig machen kann nur, wer die Ausleihe erfasst hat.")
+    if not _within_window(loan.loaned_at):
+        return False, _("Rückgängig ist nur innerhalb von {n} Minuten möglich.", n=UNDO_MINUTES)
+    title, name, book_id = loan.book.title, loan.user.name, loan.book_id
+    try:
+        lock_book(book_id)
+        fresh = db.session.query(Loan.returned_at, Loan.extensions, Loan.due_changed_at).filter(
+            Loan.id == loan.id).first()
+        if fresh is None:
+            db.session.rollback()
+            return False, _("Diese Ausleihe gibt es nicht mehr.")
+        if fresh.returned_at is not None:
+            db.session.rollback()
+            return False, _("Das Buch wurde inzwischen zurückgenommen – Rückgängig ist nicht mehr möglich.")
+        if fresh.extensions or fresh.due_changed_at is not None:
+            db.session.rollback()
+            return False, _("Die Ausleihe wurde inzwischen verlängert – Rückgängig ist nicht mehr möglich.")
+        res = _fulfilled_reservation(loan)
+        gone = db.session.execute(delete(Loan).where(Loan.id == loan.id, Loan.returned_at.is_(None),
+                                                     Loan.extensions == 0, Loan.due_changed_at.is_(None))
+                                  .execution_options(synchronize_session=False))
+        if gone.rowcount != 1:
+            db.session.rollback()
+            return False, _("Die Ausleihe wurde inzwischen geändert – Rückgängig ist nicht mehr möglich.")
+        restored = False
+        if res is not None:
+            # back to exactly what it was: held copy (ready_at stays set when fulfilled) or waiting in the queue
+            # (created_at – and with it the position – never changes)
+            db.session.execute(update(Reservation).where(Reservation.id == res.id, Reservation.status == RES_DONE)
+                               .values(status=RES_READY if res.ready_at else RES_WAITING, closed_at=None)
+                               .execution_options(synchronize_session=False))
+            restored = True
+        db.session.commit()
+    except OperationalError:
+        db.session.rollback()
+        return False, _("Die Datenbank ist gerade beschäftigt. Bitte versuchen Sie es gleich noch einmal.")
+    db.session.expunge(loan)             # deleted in the database: must not linger in the session
+    db.session.expire_all()
+    reservations.promote(book_id)        # the copy is free again: as after any return
+    msg = _("Ausleihe von „{title}“ an {name} rückgängig gemacht.", title=title, name=name)
+    if restored:
+        msg += " " + _("Die Vormerkung gilt wieder.")
+    return True, msg
+
+
+def undo_return(loan: Loan) -> tuple[bool, str]:
+    """Take back a return: reopen the loan with its old due date – only if the copy is still free for nobody else."""
+    if loan.returned_by_id != current_user.id or loan.returned_at is None:
+        return False, _("Rückgängig machen kann nur, wer die Rückgabe erfasst hat.")
+    if not _within_window(loan.returned_at):
+        return False, _("Rückgängig ist nur innerhalb von {n} Minuten möglich.", n=UNDO_MINUTES)
+    returned_at, book_id = loan.returned_at, loan.book_id
+    try:
+        lock_book(book_id)
+        if db.session.query(Loan.returned_at).filter(Loan.id == loan.id).scalar() != returned_at:
+            db.session.rollback()
+            return False, _("Die Ausleihe wurde inzwischen geändert – Rückgängig ist nicht mehr möglich.")
+        if db.session.query(Loan.id).filter(Loan.book_id == book_id, Loan.id != loan.id,
+                                            Loan.loaned_at >= returned_at).first():
+            db.session.rollback()
+            return False, _("Das Exemplar wurde inzwischen wieder verliehen – Rückgängig ist nicht mehr möglich.")
+        if db.session.query(Reservation.id).filter(Reservation.book_id == book_id,
+                                                   Reservation.ready_at >= returned_at).first():
+            db.session.rollback()
+            return False, _("Das Exemplar ist inzwischen für eine Vormerkung zurückgelegt – Rückgängig ist nicht "
+                            "mehr möglich.")
+        copies = db.session.query(Book.copies).filter(Book.id == book_id).scalar() or 0
+        lent = db.session.query(func.count(Loan.id)).filter(Loan.book_id == book_id,
+                                                            Loan.returned_at.is_(None)).scalar() or 0
+        held = db.session.query(func.count(Reservation.id)).filter(Reservation.book_id == book_id,
+                                                                   Reservation.status == RES_READY).scalar() or 0
+        if lent + held >= copies:
+            db.session.rollback()
+            return False, _("Es ist kein freies Exemplar mehr da – Rückgängig ist nicht mehr möglich.")
+        if db.session.query(Loan.id).filter(Loan.book_id == book_id, Loan.user_id == loan.user_id,
+                                            Loan.returned_at.is_(None)).first():
+            db.session.rollback()
+            return False, _("{name} hat dieses Buch bereits ausgeliehen.", name=loan.user.name)
+        done = db.session.execute(update(Loan).where(Loan.id == loan.id, Loan.returned_at == returned_at)
+                                  .values(returned_at=None, returned_by_id=None)
+                                  .execution_options(synchronize_session=False))
+        if done.rowcount != 1:
+            db.session.rollback()
+            return False, _("Die Ausleihe wurde inzwischen geändert – Rückgängig ist nicht mehr möglich.")
+        db.session.commit()
+    except IntegrityError:            # unique index: the same person has the book open again
+        db.session.rollback()
+        return False, _("{name} hat dieses Buch bereits ausgeliehen.", name=loan.user.name)
+    except OperationalError:
+        db.session.rollback()
+        return False, _("Die Datenbank ist gerade beschäftigt. Bitte versuchen Sie es gleich noch einmal.")
+    db.session.refresh(loan)
+    return True, _("Rückgabe von „{title}“ rückgängig gemacht – wieder an {name} verliehen bis {date}.",
+                   title=loan.book.title, name=loan.user.name, date=format_day(loan.due_at))
+
+
+@bp.route("/theke/rueckgaengig", methods=["POST"])
+@librarian_required
+def desk_undo():
+    kind = request.form.get("art", "")
+    if kind not in UNDO_KINDS:
+        abort(400)
+    loan = get_by_id(Loan, parse_id(request.form.get("loan_id")) or 0)
+    if loan is None:
+        session.pop("desk_undo", None)
+        flash(_("Diese Ausleihe gibt es nicht mehr."), "info")
+    elif not current_user.can_manage(loan.book):
+        abort(403)
+    else:
+        ok, msg = undo_lend(loan) if kind == "ausleihe" else undo_return(loan)
+        session.pop("desk_undo", None)
+        flash(msg, "success" if ok else "error")
+    mode = "rueckgabe" if request.form.get("modus") == "rueckgabe" else "ausleihe"
+    user = (request.form.get("benutzer") or "").strip()[:200]
+    return redirect(url_for("loans.desk", modus=mode, benutzer=user or None))
 
 
 @bp.route("/api/personen")
@@ -421,14 +617,14 @@ def api_stock():
         return jsonify({"results": [], "more": False})
     like = f"%{_like_escape(q)}%"
     clean = isbnlib.clean_isbn(q)
-    isbn13 = isbnlib.to_isbn13(clean) if len(clean) in (10, 13) else None
+    isbn13 = isbnlib.search_forms(clean) if len(clean) in (10, 13) else None
     from ..models import occupied_counts
     on_loan = occupied_counts()          # loans plus copies held for reservations
     conds = [Book.title.ilike(like, escape="\\"), Book.subtitle.ilike(like, escape="\\"),
              Book.authors.ilike(like, escape="\\"), Book.tags.ilike(like, escape="\\"),
              Book.signature.ilike(like, escape="\\"), Book.isbn.ilike(like, escape="\\")]
     if isbn13:
-        conds.append(Book.isbn == isbn13)
+        conds.append(Book.isbn.in_(isbn13))
     base = (manageable_books_query(current_user)
             .outerjoin(on_loan, on_loan.c.book_id == Book.id)
             .add_columns(func.coalesce(on_loan.c.n, 0)))
@@ -438,24 +634,28 @@ def api_stock():
     # "77" would drop off the list with many partial matches
     exact_conds = [Book.signature == q, func.lower(Book.signature) == q.lower()]
     if isbn13:
-        exact_conds.append(Book.isbn == isbn13)
+        exact_conds.append(Book.isbn.in_(isbn13))
     exact_rows = base.filter(or_(*exact_conds)).order_by(Book.title).limit(12).all()
     exact_ids = {b.id for b, _n in exact_rows}
     rows = base.filter(or_(*conds)).filter(~Book.id.in_(exact_ids or {0})).order_by(Book.title).limit(60).all()
     # At the desk with a selected person: books they may not borrow or already have go to the end
     name = (request.args.get("benutzer") or "").strip()[:200]
     borrower = people.find(name, cached=True) if name and mode != "rueckgabe" else None
-    has = set()
+    has: set[int] = set()
+    held: set[int] = set()     # copies held for the selected person count as available for them
     if borrower is not None and not isinstance(borrower, people.Candidate):
         has = {l.book_id for l in borrower.active_loans}
+        held = held_book_ids(borrower)
 
     def allowed(book):
         return borrower is None or borrower.can_borrow(book)
 
+    def free_for(book, n):
+        return max(0, (book.copies or 0) - n) + (1 if book.id in held else 0)
+
     def rank(row):
         book, n = row
-        free = max(0, (book.copies or 0) - n)
-        useful = (n > 0) if mode == "rueckgabe" else (free > 0 and allowed(book) and book.id not in has)
+        useful = (n > 0) if mode == "rueckgabe" else (free_for(book, n) > 0 and allowed(book) and book.id not in has)
         return (not useful, (book.title or "").lower())
     rows.sort(key=rank)
     shown = [(b, n, True) for b, n in exact_rows] + [(b, n, False) for b, n in rows]
@@ -464,7 +664,7 @@ def api_stock():
         results.append({"id": book.id, "title": book.title, "authors": book.authors or "", "isbn": book.isbn or "",
                         "signature": book.signature or "", "location": book.location or "",
                         "group": book.group.name if book.group else "", "copies": book.copies or 0,
-                        "available": max(0, (book.copies or 0) - n), "on_loan": n, "exact": exact,
+                        "available": free_for(book, n), "on_loan": n, "exact": exact,
                         "has": book.id in has,
                         "allowed": allowed(book) if mode != "rueckgabe" else True})
     return jsonify({"results": results, "more": len(shown) > 12})

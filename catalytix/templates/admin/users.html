@@ -21,23 +21,24 @@
     {% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if role == k }}>{{ v }}</option>{% endfor %}
   </select>
 </form>
+{% set h_role, h_source, h_groups, h_loans, h_login = _("Rolle"), _("Quelle"), _("Gruppen"), _("Ausleihen"), _("Letzte Anmeldung") %}
 <div class="card table-wrap">
-  <table>
-    <thead><tr><th>{{ _("Benutzer") }}</th><th>{{ _("Rolle") }}</th><th>{{ _("Quelle") }}</th><th>{{ _("Gruppen") }}</th><th>{{ _("Ausleihen") }}</th><th>{{ _("Letzte Anmeldung") }}</th><th></th></tr></thead>
+  <table class="cards-sm">
+    <thead><tr><th>{{ _("Benutzer") }}</th><th>{{ h_role }}</th><th>{{ h_source }}</th><th>{{ h_groups }}</th><th>{{ h_loans }}</th><th>{{ h_login }}</th><th><span class="sr-only">{{ _("Aktionen") }}</span></th></tr></thead>
     <tbody>
     {% for u in users %}
     <tr {% if not u.active and not u.pending_approval %}style="opacity:.55"{% endif %}>
-      <td><div class="cell-user"><span class="avatar">{{ u.initials }}</span>
+      <td class="cell-main"><div class="cell-user"><span class="avatar">{{ u.initials }}</span>
         <div><b><a href="{{ url_for('admin.user_edit', user_id=u.id) }}">{{ u.name }}</a></b>{% if u.pending_approval %} <span class="badge warn">{{ _("wartet auf Freigabe") }}</span>{% endif %}
           {% if not u.email_verified %} <span class="badge">{{ _("E-Mail unbestätigt") }}</span>{% endif %}
           {% if not u.active and not u.pending_approval and u.email_verified %} <span class="badge danger">{% if u.ldap_gone_at %}{{ _("nicht mehr im AD") }}{% else %}{{ _("gesperrt") }}{% endif %}</span>{% endif %}
           {% if u.username|lower in locked %} <a class="badge danger" href="{{ url_for('admin.user_edit', user_id=u.id) }}#anmeldung" title="{{ _('Zu viele Fehlversuche – hier aufheben') }}">{{ _("Anmeldesperre") }}</a>{% endif %}
           {% if u.self_registered %} <span class="badge" title="{{ _('Hat sich selbst registriert') }}">{{ _("registriert") }}</span>{% endif %}<br><small>{{ u.username }}{% if u.email %} · {{ u.email }}{% endif %}</small></div></div></td>
-      <td>{{ role_badge(u) }}{% if u.has_2fa %} <span class="badge ok" title="{{ _('Zwei-Faktor-Anmeldung aktiv') }}">{{ icon("shield") }} 2FA</span>{% endif %}</td>
-      <td>{% if u.auth_source == "ldap" %}<span class="badge accent">{{ icon("server") }} AD</span>{% else %}<span class="badge">{{ _("lokal") }}</span>{% endif %}</td>
-      <td><div class="chips">{% for g in u.groups %}{{ group_badge(g) }}{% else %}<small>–</small>{% endfor %}</div></td>
-      <td>{{ active_counts.get(u.id, 0) }}</td>
-      <td class="nowrap"><small>{{ u.last_login|de_date }}</small></td>
+      <td data-label="{{ h_role }}">{{ role_badge(u) }}{% if u.has_2fa %} <span class="badge ok" title="{{ _('Zwei-Faktor-Anmeldung aktiv') }}">{{ icon("shield") }} 2FA</span>{% endif %}</td>
+      <td data-label="{{ h_source }}">{% if u.auth_source == "ldap" %}<span class="badge accent">{{ icon("server") }} AD</span>{% else %}<span class="badge">{{ _("lokal") }}</span>{% endif %}</td>
+      <td data-label="{{ h_groups }}"><div class="chips">{% for g in u.groups %}{{ group_badge(g) }}{% else %}<small>–</small>{% endfor %}</div></td>
+      <td data-label="{{ h_loans }}">{{ active_counts.get(u.id, 0) }}</td>
+      <td class="nowrap" data-label="{{ h_login }}"><small>{{ u.last_login|de_date }}</small></td>
       <td class="actions-cell">
         {% if u.pending_approval %}
         <form method="post" action="{{ url_for('admin.user_approve', user_id=u.id) }}" style="display:inline">

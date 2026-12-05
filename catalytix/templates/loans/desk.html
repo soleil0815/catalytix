@@ -12,6 +12,23 @@
   <a href="{{ url_for('loans.desk', modus='rueckgabe') }}" class="{{ 'on' if mode == 'rueckgabe' }}">{{ icon("return") }} {{ _("Rückgabe") }}</a>
 </nav>
 
+{% if undo %}
+{# Success message of the last lend/return with "Rückgängig" (views/loans.py desk_undo – checked again on the server) #}
+<div class="notice ok desk-undo" role="status" data-desk-undo>
+  {{ icon("check") }}
+  <div class="grow"><span>{{ undo.msg }}</span>
+    <small class="muted">{{ _("Rückgängig möglich bis {time} Uhr.", time=undo.until.strftime("%H:%M")) }}</small></div>
+  <form method="post" action="{{ url_for('loans.desk_undo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="art" value="{{ undo.kind }}">
+    <input type="hidden" name="loan_id" value="{{ undo.loan_id }}">
+    <input type="hidden" name="modus" value="{{ mode }}">
+    {% if mode == "ausleihe" and borrower %}<input type="hidden" name="benutzer" value="{{ borrower.username }}">{% endif %}
+    <button class="btn sm">{{ icon("return") }} {{ _("Rückgängig") }}</button>
+  </form>
+</div>
+{% endif %}
+
 {% if mode == "ausleihe" %}
 <div class="split">
   <div class="stack">
@@ -63,7 +80,7 @@
       <div class="list-row stack-sm">
         <div class="mini-cover">{{ cover(book) }}</div>
         <div class="grow"><b>{{ book.title }}</b><small>{{ book.authors }}{% if book.isbn %} · {{ book.isbn }}{% endif %}{% if book.signature %} · {{ _("Signatur {s}", s=book.signature) }}{% endif %}{% if book.location %} · {{ book.location }}{% endif %}</small></div>
-        {{ group_badge(book.group) }} {{ avail_badge(book) }}
+        {{ group_badge(book.group) }} {{ avail_badge(book, borrower if borrower and not is_candidate else none, own=false) }}
         {% if borrower %}
         <form method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

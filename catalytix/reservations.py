@@ -220,15 +220,17 @@ def expire_due(today: date | None = None) -> int:
     today = today or date.today()
     due = Reservation.query.filter(Reservation.status == RES_READY, Reservation.hold_until < today).all()
     books = set()
+    expired = 0
     for res in due:
-        if _close(res, RES_EXPIRED):
+        if _close(res, RES_EXPIRED):     # False: closed in the meantime by another request – not counted
             books.add(res.book_id)
+            expired += 1
     db.session.commit()
     books |= revalidate()
     for book_id in books:
         promote(book_id)
-    if books:
-        log.info("Reservations: %d not collected in time – next in line notified", len(due))
+    if expired:
+        log.info("Reservations: %d not collected in time – next in line notified", expired)
     return len(books)
 
 

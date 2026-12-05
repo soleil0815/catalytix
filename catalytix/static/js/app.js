@@ -105,6 +105,10 @@
     if (el) el.scrollIntoView({ block: scrollTarget.dataset.scrollBlock || "start" });
   }
 
+  // Form rejected: put the cursor into the first field with an error (message below it, see form_error)
+  const invalid = $("[aria-invalid=true]");
+  if (invalid) { invalid.focus({ preventScroll: true }); invalid.scrollIntoView({ block: "center" }); }
+
   $$(".flash").forEach((el) => {
     if (el.classList.contains("error")) return;   // errors stay until they are closed
     const ms = 6000;
@@ -926,7 +930,9 @@
     footer: () => T("Enter: alle Treffer im Katalog anzeigen"),
     render: (it) => {
       const meta = [it.authors, it.signature && T("Signatur {s}", {s: it.signature})].filter(Boolean).map(esc).join(" · ");
-      const state = it.available > 0
+      const state = it.held_for_you
+        ? `<span class="badge ok">${esc(T("für Sie zurückgelegt"))}</span>`
+        : it.available > 0
         ? `<span class="badge ok">${esc(T("{n} von {m} frei", {n: it.available, m: it.copies}))}</span>`
         : `<span class="badge">${esc(T("alle verliehen"))}</span>`;
       return `<span class="who"><b>${esc(it.title)}</b> <small>${meta}</small><small>${state}</small></span>`;

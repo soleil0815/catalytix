@@ -3,6 +3,47 @@
 Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. English version:
 [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 3.6.0 – 05.12.2026
+Vorschläge aus dem Code-Audit Dezember 2026.
+
+**Sicherheit**
+- **Abmelden beendet die Anmeldung auch auf dem Server:** Jede Anmeldung wird in der Datenbank vermerkt. Ein kopiertes
+  Sitzungs-Cookie gilt nach „Abmelden“ nicht mehr. Unter *Profil → Sicherheit* stehen die angemeldeten Geräte, jedes
+  lässt sich einzeln abmelden. Sperren eines Kontos beendet jetzt auch seine Anmeldungen. Sitzungen aus 3.5.x werden
+  in der ersten Woche nach dem Update übernommen – niemand wird beim Update abgemeldet; wer sich aus einer solchen
+  Sitzung abmeldet, wird auf allen Geräten abgemeldet (damit auch Kopien des alten Cookies enden).
+- **Anmeldefaktoren ändern nur nach frischer Bestätigung:** Passkeys und Sicherheitsschlüssel, Authenticator-App und
+  Wiederherstellungscodes lassen sich nur bis 10 Minuten nach der Anmeldung oder nach einer Bestätigung (Passwort bzw.
+  Windows-Passwort oder zweiter Faktor) ändern.
+- Passkey- und Sicherheitsschlüssel-Anfragen gelten nur einmal (auch mit einem alten Cookie nicht wiederholbar). Ein
+  Schlüssel kann nicht an zwei Konten hängen; Fehlermeldungen der Registrierung verraten keine Details mehr.
+- SQLite vergibt Nummern von Benutzern und Gruppen nicht mehr neu. Bestehende Datenbanken werden beim ersten Start
+  einmal umgebaut (nach der automatischen Sicherung „vor 3.6.0“).
+
+**Neu**
+- **Rückgängig an der Theke:** Nach einer Ausleihe oder Rückgabe kann sie 10 Minuten lang rückgängig gemacht werden –
+  von der Person, die sie erfasst hat, und nur, solange sich nichts geändert hat. Eine dabei erfüllte Vormerkung gilt
+  wieder. Schon verschickte E-Mails lassen sich nicht zurückholen.
+- **Englisches Handbuch** mit eigener Quelle und englischen Bildschirmfotos auf dem aktuellen Stand (bisher Stand 3.0).
+
+**Verbessert**
+- **Tabellen auf dem Handy als Karten:** Ausleihen, Benutzer, Sicherungen, E-Mail-Protokoll und die Listenansicht
+  des Katalogs – die wichtigste Aktion ist ohne Seitwärts-Scrollen erreichbar.
+- **Fehler direkt am Feld:** Benutzer, Gruppen, Standorte, Bücher und Profil zeigen Fehler unter dem betroffenen Feld;
+  die Eingaben bleiben erhalten, auch beim Bearbeiten.
+- **Für Sie zurückgelegt:** Ein für jemanden zurückgelegtes Exemplar zählt für diese Person überall als verfügbar
+  (Katalog, Filter, Suche, Theke), für alle anderen nicht.
+- **ISBN-Prüfziffer:** Neue oder geänderte ISBNs werden geprüft; eine falsche Prüfziffer wird mit Hinweis abgelehnt.
+  Schon gespeicherte ISBNs bleiben unverändert.
+- Übersicht für Gruppenverwalter: „Aktive Benutzer Ihrer Gruppen“ zählt nur die eigenen Gruppen.
+
+**Behoben**
+- Protokoll: Bereinigung unbestätigter Registrierungen und abgelaufener Vormerkungen nannte falsche Zahlen.
+
+**Intern**
+- Typprüfung (mypy) streng auch für `sessions.py`. Neue Tabellen `user_sessions` und `webauthn_used_challenges`
+  (im Diagnosepaket nur als Anzahl).
+
 ## 3.5.3 – 05.12.2026
 Code-Audit Dezember 2026.
 

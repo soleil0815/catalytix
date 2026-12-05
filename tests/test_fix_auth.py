@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import secrets
 import sys
 import tempfile
 import threading
@@ -422,7 +423,7 @@ class CodesInCookieTests(Base):
             db.session.add(cred)
             db.session.commit()
             return cred
-        with mock.patch("catalytix.twofa.webauthn_register_begin", return_value=({}, {"s": 1})), \
+        with mock.patch("catalytix.twofa.webauthn_register_begin", return_value=({}, {"challenge": secrets.token_urlsafe(16)})), \
                 mock.patch("catalytix.twofa.webauthn_register_complete", side_effect=fake_complete):
             self.assertEqual(self.c.post("/profil/sicherheit/schluessel/start").status_code, 200)
             r = self.c.post("/profil/sicherheit/schluessel/speichern", json={"credential": {}, "name": "K"})

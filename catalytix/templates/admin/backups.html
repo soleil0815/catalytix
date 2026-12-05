@@ -55,16 +55,17 @@
 <section class="card" style="margin-top: 22px">
   <div class="card-head"><h2>{{ _("Vorhandene Sicherungen") }}</h2><span class="muted" data-backup-count>{{ _("neueste zuerst · {n} von höchstens {keep}", n=counted, keep=keep) }}{% if extra %} · {{ _n("dazu {n} Sicherung vor einem Update (bleibt bis zu {days} Tage)", "dazu {n} Sicherungen vor einem Update (bleiben bis zu {days} Tage)", extra|length, days=extra_days) }}{% endif %}</span></div>
   <div class="table-wrap">
-  <table>
-    <thead><tr><th>{{ _("Zeitpunkt") }}</th><th>{{ _("Art") }}</th><th>{{ _("Größe") }}</th><th>{{ _("Datei") }}</th><th></th></tr></thead>
+  {% set h_kind, h_size, h_file = _("Art"), _("Größe"), _("Datei") %}
+  <table class="cards-sm">
+    <thead><tr><th>{{ _("Zeitpunkt") }}</th><th>{{ h_kind }}</th><th>{{ h_size }}</th><th>{{ h_file }}</th><th><span class="sr-only">{{ _("Aktionen") }}</span></th></tr></thead>
     <tbody>
     {% for b in items %}
     <tr>
-      <td class="nowrap">{{ b.created|de_date }}</td>
-      <td><span class="badge{{ ' accent' if b.kind != 'automatisch' }}">{{ _("vor Update auf {version}", version=b.before_version) if b.before_version else _(b.kind) }}</span></td>
-      <td class="nowrap">{{ b.size|filesize }}</td>
-      <td class="mono" style="font-size: 12.5px">{{ b.name }}</td>
-      <td class="nowrap" style="text-align: right">
+      <td class="nowrap cell-main"><b>{{ b.created|de_date }}</b></td>
+      <td data-label="{{ h_kind }}"><span class="badge{{ ' accent' if b.kind != 'automatisch' }}">{{ _("vor Update auf {version}", version=b.before_version) if b.before_version else _(b.kind) }}</span></td>
+      <td class="nowrap" data-label="{{ h_size }}">{{ b.size|filesize }}</td>
+      <td class="mono" style="font-size: 12.5px; overflow-wrap: anywhere" data-label="{{ h_file }}">{{ b.name }}</td>
+      <td class="actions-cell">
         <a class="btn sm" href="{{ url_for('admin.backup_download', name=b.name) }}" title="{{ _('Herunterladen') }}">{{ icon("download") }}</a>
         <form method="post" action="{{ url_for('admin.backup_delete', name=b.name) }}" style="display: inline"
               data-confirm="{{ _('Sicherung {name} endgültig löschen?', name=b.name) }}">

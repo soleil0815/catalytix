@@ -20,7 +20,7 @@ from pathlib import Path
 
 import click
 from flask import Flask, abort, flash, has_request_context, redirect, render_template, request, session, url_for
-from flask_login import LoginManager, current_user, logout_user
+from flask_login import LoginManager, current_user
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
 from .models import MIN_PASSWORD_LENGTH, ROLE_ADMIN, ROLES, Loan, User, db, get_bool, get_setting
@@ -28,7 +28,7 @@ from .models import get_int as get_int_setting
 from .i18n import gettext as _
 from .logmark import personal
 
-__version__ = "3.5.3"
+__version__ = "3.6.0"
 APP_NAME = "Catalytix"
 LICENSE_NAME = "GNU AGPL v3 oder später"
 # Where the source code can be found (AGPL § 13). Anyone running a modified Catalytix enters the
@@ -259,6 +259,11 @@ def _migrate_and_init(app: Flask) -> None:
                                      "(SELECT user_id FROM user_groups)"), {"t": True})
             db.session.commit()
     from .models import ensure_indexes; ensure_indexes()  # noqa: E702
+    # SQLite: users/groups with AUTOINCREMENT (IDs never reused). Runs after dbversion.prepare(), i.e. after the
+    # "vor-<version>" backup of a version change
+    from .models import ensure_sqlite_autoincrement
+    for table in ensure_sqlite_autoincrement():
+        logging.getLogger(__name__).info("Database updated: table %s now never reuses IDs (AUTOINCREMENT)", table)
     _check_secret_key(app)
     from . import setupcode
     from .models import User as _User
@@ -273,6 +278,8 @@ def _migrate_and_init(app: Flask) -> None:
     if encrypt_stored_secrets():
         logging.getLogger(__name__).info("Stored credentials (AD, SMTP) are now kept encrypted")
     passkeys_on_once()
+    from .sessions import mark_upgrade
+    mark_upgrade()
     from .diagnostics import record_version
     record_version()
     if get_setting("registration_privacy_url") and not get_setting("privacy_url"):  # up to 2.0
@@ -362,7 +369,19 @@ def create_app(test_config: dict | None = None) -> Flask:
         # Session from an older "generation" (password changed, signed out everywhere …) -> invalid
         if str(user.auth_epoch or 0) != (epoch or "0"):
             return None
+        # 3.6.0: the session must still have its server-side record (ended by signing out etc., see sessions.py)
+        from . import sessions
+        if not sessions.validate(user):
+            return None
         return user
+
+    from flask_login import user_logged_in
+
+    def _record_sign_in(_sender, user, **_extra):
+        from . import sessions
+        sessions.create(user)
+
+    user_logged_in.connect(_record_sign_in, app, weak=False)   # every login_user() gets a server-side record
 
     from .views.admin import bp as admin_bp
     from .views.books import bp as books_bp
@@ -382,6 +401,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     from .views.help import bp as help_bp, help_url
     app.register_blueprint(help_bp)
     app.jinja_env.globals["help_url_for"] = help_url
+    from .views import register_form_helpers
+    register_form_helpers(app)
 
     # ---- Startup steps under an exclusive lock (several gunicorn workers start at the same time) ----
     with _startup_lock(instance), app.app_context():
@@ -456,8 +477,8 @@ def create_app(test_config: dict | None = None) -> Flask:
                                  "Sie wurden nach {n} Minuten ohne Aktivität automatisch abgemeldet.", n))
             else:
                 msg = _("Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an.")
-            session.clear()     # first – logout_user() records in it that the remember cookie is to be deleted
-            logout_user()
+            from . import sessions
+            sessions.sign_out()     # server-side record, cookie contents, Flask-Login
             flash(msg, "info")     # also for /api/: the login page the browser goes to next shows why
             if request.path.startswith("/api/"):
                 return jsonify(ok=False, error=msg, signed_out=True), 401
@@ -465,6 +486,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         autologout.apply_cookie_mode(user, internal)
         if request.endpoint not in autologout.NO_ACTIVITY:
             autologout.touch()
+            from . import sessions
+            sessions.touch()        # server-side record: at most every few minutes
         return None
 
     # ------------------------------------------------------------ Re-check LDAP sessions
@@ -503,8 +526,8 @@ def create_app(test_config: dict | None = None) -> Flask:
             info = None
         if info is None or info.role is None:
             log.info("LDAP account %s no longer entitled – session ended", personal(current_user.username))
-            session.clear()     # first – logout_user() records in it that the remember cookie is to be deleted
-            logout_user()
+            from . import sessions
+            sessions.sign_out()
             flash(_("Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an."), "info")
             return redirect(url_for("main.login"))
         from .views.main import sync_ldap_user

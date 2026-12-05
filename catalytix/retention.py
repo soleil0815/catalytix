@@ -85,6 +85,9 @@ def delete_user(user) -> list[int]:
         db.session.expunge(obj)
     db.session.expire(user, ["loans"])
     person = (user.username or "", user.email or "", user.ldap_dn or "")
+    from .models import UserSession
+    # sessions end with the account (also where the database does not cascade the foreign key)
+    db.session.query(UserSession).filter(UserSession.user_id == user.id).delete(synchronize_session=False)
     db.session.delete(user)
     db.session.flush()
     from .diagnostics import prune_aliases
@@ -141,6 +144,9 @@ def run_daily(now: datetime | None = None) -> dict | None:
     from .diagnostics import prune_aliases
     prune_aliases()    # usernames of people who no longer exist (e.g. removed by an older version)
     db.session.commit()
+    from . import sessions, twofa
+    sessions.cleanup(now)              # session records unused for longer than any session may last
+    twofa.cleanup_challenges(now)      # used WebAuthn challenges past their expiry
     set_setting("retention_last_result", f"{now:%d.%m.%Y %H:%M}: {format_result(res)}")
     db.session.commit()
     return res

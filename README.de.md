@@ -1,6 +1,6 @@
 # Catalytix
 
-**Version 3.5.3** – Änderungen siehe [CHANGELOG.md](CHANGELOG.md) ([englisch](CHANGELOG.en.md)). · [English version](README.md) · Entwickelt von [helfi.space](https://helfi.space)
+**Version 3.6.0** – Änderungen siehe [CHANGELOG.md](CHANGELOG.md) ([englisch](CHANGELOG.en.md)). · [English version](README.md) · Entwickelt von [helfi.space](https://helfi.space)
 
 Webbasierte Bibliotheksverwaltung mit ISBN-Scan, Ausleihe, Gruppen und Anmeldung über Active Directory (Windows Server oder Samba). Freie Software unter der [GNU AGPL v3](#lizenz). „Catalytix“ ist der Projektname – in der Oberfläche erscheint nur der Name Ihrer Bibliothek.
 
@@ -10,7 +10,7 @@ Webbasierte Bibliotheksverwaltung mit ISBN-Scan, Ausleihe, Gruppen und Anmeldung
 - **Standorte** – feste Liste der Regale und Räume; beim Erfassen wird ausgewählt statt getippt.
 - **Schnellerfassung** – ISBN für ISBN scannen; neue Titel mit einem Klick übernehmen, vorhandene um ein Exemplar erhöhen. Wird ein vorhandenes Buch (gleiche ISBN, gleiche Gruppe) noch einmal erfasst, werden die Exemplare dort hinzugezählt statt einen zweiten Eintrag anzulegen.
 - **Suche mit Vorschlägen** – schon beim Tippen erscheinen passende Bücher (Suchfeld oben) und Personen (Ausleihtheke).
-- **Ausleihe** – Selbstausleihe per Klick, Verleihen direkt aus dem Katalog, Ausleihtheke für den Scanner, Rückgabe, Verlängerung, Überfälligkeiten, Höchstzahl an Ausleihen, optional **Vormerken** verliehener Bücher mit Warteschlange und Abholfrist.
+- **Ausleihe** – Selbstausleihe per Klick, Verleihen direkt aus dem Katalog, Ausleihtheke für den Scanner (Ausleihe und Rückgabe 10 Minuten lang **rückgängig** zu machen), Rückgabe, Verlängerung, Überfälligkeiten, Höchstzahl an Ausleihen, optional **Vormerken** verliehener Bücher mit Warteschlange und Abholfrist.
 - **Gruppen** – jede Gruppe hat ihren Bestand; Mitglieder leihen nur Bücher ihrer Gruppen (plus „allgemeine“ Bücher). Eine Gruppe kann **Präsenzbestand** sein: Die Bücher der Gruppe stehen im Katalog, werden aber nicht verliehen und nicht vorgemerkt.
 - **Rollen** – Leser, Verwalter (Bibliothekspersonal), Administrator. Lokales Admin-Konto funktioniert immer.
 - **Selbstregistrierung** (optional, standardmäßig aus) – mit Freigabe durch Admins, E-Mail-Bestätigung und Domain-Beschränkung.
@@ -328,6 +328,10 @@ docker compose exec catalytix docker-entrypoint.sh flask --app wsgi reset-2fa ad
 
 **Im LAN ohne zweiten Faktor angemeldet** (bei „keine Zwei-Faktor-Abfrage“ bzw. „keine Pflicht“): Wer selbst 2FA eingerichtet hat, muss den zweiten Faktor bestätigen, bevor er Faktoren oder Wiederherstellungscodes ändert oder in der Administration sicherheitsrelevante Änderungen macht – Benutzer anlegen/ändern/löschen/freigeben, 2FA zurücksetzen, Sperren aufheben, Einstellungen, Active Directory, E-Mail-Versand sowie Datensicherungen anlegen, herunterladen und löschen. Catalytix fragt dann den Code ab und führt zurück auf die Seite. Erscheinungsbild und Gruppen bleiben ohne Rückfrage änderbar.
 
+**Angemeldete Geräte und Abmelden (ab 3.6.0):** Jede Anmeldung wird zusätzlich auf dem Server vermerkt. „Abmelden“ beendet sie wirklich – ein kopiertes Sitzungs-Cookie gilt danach nicht mehr. Unter *Profil → Sicherheit* sieht jeder seine angemeldeten Geräte (dieses / anderes Gerät, angemeldet, zuletzt aktiv, intern oder von außen) und kann jedes einzeln abmelden. Passwortwechsel, „Alle anderen Geräte abmelden“, 2FA-Reset, Sperren eines Kontos und Wiederherstellen einer Sicherung beenden die betroffenen Anmeldungen. Sitzungen aus 3.5.x werden in der ersten Woche nach dem Update übernommen; wer sich aus einer solchen Sitzung abmeldet, wird auf allen Geräten abgemeldet.
+
+**Anmeldefaktoren ändern nur nach frischer Bestätigung (ab 3.6.0):** Passkey oder Sicherheitsschlüssel hinzufügen oder entfernen, Authenticator-App einrichten oder entfernen und neue Wiederherstellungscodes gehen nur bis 10 Minuten nach der Anmeldung oder nach einer Bestätigung mit dem Passwort (AD-Konten: Windows-Passwort) bzw. dem zweiten Faktor. Wer an einem nicht gesperrten Rechner sitzt, kann so nicht unbemerkt einen eigenen Passkey hinzufügen.
+
 Technisch: TOTP nach RFC 6238 (Geheimnisse verschlüsselt gespeichert, Codes nicht wiederverwendbar), WebAuthn über die Yubico-Bibliothek `fido2` inkl. Signaturzähler-Prüfung, Sperre nach mehreren Fehlversuchen. Zusätzlich gilt je Benutzername eine Grenze über alle Adressen (40 Fehlversuche in 15 Minuten von außen, 100 im internen Netz); nach 10 falschen Codes beim zweiten Faktor muss das Passwort erneut eingegeben werden. Wer sich im LAN ohne zweiten Faktor angemeldet hat, muss ihn unter *Profil → Sicherheit* erst bestätigen, bevor er Faktoren oder Wiederherstellungscodes ändern kann (Ersteinrichtung ausgenommen).
 
 ## E-Mail-Benachrichtigungen
@@ -558,7 +562,7 @@ python -m unittest discover -s tests -v
 
 **Typprüfung (mypy):** wird Schritt für Schritt eingeführt. `mypy.ini` prüft die Module, bei denen Fehler am meisten
 schaden, streng – zurzeit `backup.py`, `netzone.py`, `proxy.py`, `models.py` (Rechteprüfung), `dbversion.py` (Datenbank-Version
-beim Update), `composefile.py`, `lockout.py` (Anmeldesperre), `autologout.py` (automatische Abmeldung), `reading_sample.py`, `twofa.py` (Zwei-Faktor-Anmeldung, Passkeys), `ldap_auth.py` (Active Directory), `reservations.py` (Vormerk-Warteschlange) und die Build-Kette in `tools/`. Diese Prüfung muss bei jedem Pull Request bestehen. `mypy-report.ini` prüft alle Module und listet die
+beim Update), `composefile.py`, `lockout.py` (Anmeldesperre), `autologout.py` (automatische Abmeldung), `reading_sample.py`, `twofa.py` (Zwei-Faktor-Anmeldung, Passkeys), `ldap_auth.py` (Active Directory), `reservations.py` (Vormerk-Warteschlange), `sessions.py` (Anmeldungen auf dem Server) und die Build-Kette in `tools/`. Diese Prüfung muss bei jedem Pull Request bestehen. `mypy-report.ini` prüft alle Module und listet die
 Funde nur in der Zusammenfassung des Prüflaufs auf, ohne ihn abzubrechen. Mit jedem Audit und jeder Version kommen
 weitere Module in die strenge Liste.
 

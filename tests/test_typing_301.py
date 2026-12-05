@@ -69,7 +69,7 @@ class BindRejectedTests(unittest.TestCase):
 class MypySetupTests(unittest.TestCase):
     STRICT = ["catalytix.backup", "catalytix.netzone", "catalytix.proxy", "catalytix.models", "catalytix.dbversion",
               "catalytix.composefile", "catalytix.lockout", "catalytix.autologout", "catalytix.reading_sample",
-              "catalytix.twofa", "catalytix.ldap_auth", "catalytix.reservations", "tools.*"]
+              "catalytix.twofa", "catalytix.ldap_auth", "catalytix.reservations", "catalytix.sessions", "tools.*"]
 
     def setUp(self):
         self.cfg = configparser.ConfigParser()

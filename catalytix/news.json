@@ -1,5 +1,59 @@
 [
  {
+  "version": "3.6.0",
+  "date": "2026-12-05",
+  "items": [
+   {
+    "kind": "security",
+    "audience": "all",
+    "de": {
+     "title": "Abmelden wirkt auch auf dem Server",
+     "text": "„Abmelden“ beendet die Anmeldung jetzt wirklich. Unter Profil → Sicherheit sehen Sie Ihre angemeldeten Geräte und können jedes einzeln abmelden. Passkeys, Sicherheitsschlüssel, Authenticator-App und Wiederherstellungscodes lassen sich nur bis 10 Minuten nach der Anmeldung oder nach einer Bestätigung ändern."
+    },
+    "en": {
+     "title": "Signing out also works on the server",
+     "text": "\"Sign out\" now really ends the sign-in. Under Profile → Security you see your signed-in devices and can sign out each one. Passkeys, security keys, the authenticator app and recovery codes can only be changed up to 10 minutes after signing in or after a confirmation."
+    }
+   },
+   {
+    "kind": "new",
+    "audience": "librarian",
+    "de": {
+     "title": "Rückgängig an der Theke",
+     "text": "Ausleihe oder Rückgabe an der Theke lässt sich 10 Minuten lang rückgängig machen – solange sich nichts geändert hat."
+    },
+    "en": {
+     "title": "Undo at the lending desk",
+     "text": "A loan or return at the desk can be undone for 10 minutes – as long as nothing has changed."
+    }
+   },
+   {
+    "kind": "improved",
+    "audience": "all",
+    "de": {
+     "title": "Handy, Fehlermeldungen, zurückgelegte Bücher",
+     "text": "Tabellen erscheinen auf dem Handy als Karten. Fehler stehen direkt am Feld, Eingaben bleiben erhalten. Ein für Sie zurückgelegtes Buch zeigt der Katalog als für Sie verfügbar."
+    },
+    "en": {
+     "title": "Phones, error messages, held books",
+     "text": "Tables appear as cards on phones. Errors are shown at the field and the input is kept. A book held for you shows as available for you in the catalogue."
+    }
+   },
+   {
+    "kind": "improved",
+    "audience": "admin",
+    "de": {
+     "title": "Englisches Handbuch und ISBN-Prüfung",
+     "text": "Das englische Handbuch ist auf dem aktuellen Stand. ISBNs mit falscher Prüfziffer werden beim Speichern abgelehnt. SQLite vergibt Nummern gelöschter Benutzer und Gruppen nicht mehr neu."
+    },
+    "en": {
+     "title": "English manual and ISBN check",
+     "text": "The English manual is up to date. ISBNs with a wrong check digit are rejected when saving. SQLite no longer reuses the numbers of deleted users and groups."
+    }
+   }
+  ]
+ },
+ {
   "version": "3.5.3",
   "date": "2026-12-05",
   "items": [

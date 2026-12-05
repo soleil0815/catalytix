@@ -43,8 +43,9 @@ class Base(BaseCase):
 
 
 class SessionOfDeletedAccountTests(Base):
-    """SQLite reuses the ID of the newest account after it is deleted – its old session must not become valid for
-    the next new account."""
+    """Up to 3.5.x SQLite reused the ID of the newest account after it was deleted – its old session must not become
+    valid for the next new account. Since 3.6.0 the IDs are not reused at all (AUTOINCREMENT, test_logic_360); the
+    random session generation stays as a second defence and is tested here with an ID reused on purpose."""
 
     def test_new_account_with_reused_id_does_not_inherit_old_session(self):
         self.make_user("admin", "admin")
@@ -55,8 +56,11 @@ class SessionOfDeletedAccountTests(Base):
         old_id = old.id
         retention.delete_user(old)
         db.session.commit()
-        new = self.make_user("chefin", "admin")
-        self.assertEqual(new.id, old_id)          # the ID is reused (no AUTOINCREMENT in SQLite)
+        self.assertGreater(self.make_user("chefin", "admin").id, old_id)    # 3.6.0: no reuse
+        new = User(id=old_id, username="chefin2", role="admin", auth_source="local")   # like a reused ID
+        new.set_password("geheim123")
+        db.session.add(new)
+        db.session.commit()
         self.assertIsNone(self.signed_in_as(stolen))
 
     def test_new_accounts_start_with_a_random_session_generation(self):

@@ -63,7 +63,7 @@
       <div class="list-row stack-sm">
         <div class="mini-cover">{{ cover(book) }}</div>
         <div class="grow"><b>{{ book.title }}</b><small>{{ book.authors }}{% if book.isbn %} · {{ book.isbn }}{% endif %}{% if book.signature %} · {{ _("Signatur {s}", s=book.signature) }}{% endif %}{% if book.location %} · {{ book.location }}{% endif %}</small></div>
-        {{ group_badge(book.group) }} {{ avail_badge(book) }}
+        {{ group_badge(book.group) }} {{ avail_badge(book, borrower if borrower and not is_candidate else none, own=false) }}
         {% if borrower %}
         <form method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -259,6 +259,11 @@ def _migrate_and_init(app: Flask) -> None:
                                      "(SELECT user_id FROM user_groups)"), {"t": True})
             db.session.commit()
     from .models import ensure_indexes; ensure_indexes()  # noqa: E702
+    # SQLite: users/groups with AUTOINCREMENT (IDs never reused). Runs after dbversion.prepare(), i.e. after the
+    # "vor-<version>" backup of a version change
+    from .models import ensure_sqlite_autoincrement
+    for table in ensure_sqlite_autoincrement():
+        logging.getLogger(__name__).info("Database updated: table %s now never reuses IDs (AUTOINCREMENT)", table)
     _check_secret_key(app)
     from . import setupcode
     from .models import User as _User

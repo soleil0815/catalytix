@@ -12,7 +12,7 @@ from sqlalchemy.orm import contains_eager
 from .. import isbn as isbnlib
 from ..i18n import _, format_day
 from ..models import (Book, Loan, User, count_active_loans, db, default_due_date, get_bool, get_int, get_setting,
-                      lendable_books, manageable_books_query)
+                      held_book_ids, lendable_books, manageable_books_query)
 from ..mailer import notify_loan, notify_return, send_manual_reminder
 from .. import people, reservations
 from . import get_by_id, librarian_required, parse_id, safe_next
@@ -445,17 +445,21 @@ def api_stock():
     # At the desk with a selected person: books they may not borrow or already have go to the end
     name = (request.args.get("benutzer") or "").strip()[:200]
     borrower = people.find(name, cached=True) if name and mode != "rueckgabe" else None
-    has = set()
+    has: set[int] = set()
+    held: set[int] = set()     # copies held for the selected person count as available for them
     if borrower is not None and not isinstance(borrower, people.Candidate):
         has = {l.book_id for l in borrower.active_loans}
+        held = held_book_ids(borrower)
 
     def allowed(book):
         return borrower is None or borrower.can_borrow(book)
 
+    def free_for(book, n):
+        return max(0, (book.copies or 0) - n) + (1 if book.id in held else 0)
+
     def rank(row):
         book, n = row
-        free = max(0, (book.copies or 0) - n)
-        useful = (n > 0) if mode == "rueckgabe" else (free > 0 and allowed(book) and book.id not in has)
+        useful = (n > 0) if mode == "rueckgabe" else (free_for(book, n) > 0 and allowed(book) and book.id not in has)
         return (not useful, (book.title or "").lower())
     rows.sort(key=rank)
     shown = [(b, n, True) for b, n in exact_rows] + [(b, n, False) for b, n in rows]
@@ -464,7 +468,7 @@ def api_stock():
         results.append({"id": book.id, "title": book.title, "authors": book.authors or "", "isbn": book.isbn or "",
                         "signature": book.signature or "", "location": book.location or "",
                         "group": book.group.name if book.group else "", "copies": book.copies or 0,
-                        "available": max(0, (book.copies or 0) - n), "on_loan": n, "exact": exact,
+                        "available": free_for(book, n), "on_loan": n, "exact": exact,
                         "has": book.id in has,
                         "allowed": allowed(book) if mode != "rueckgabe" else True})
     return jsonify({"results": results, "more": len(shown) > 12})

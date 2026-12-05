@@ -228,7 +228,7 @@ class PermissionTests(BaseCase):
                                         "auto": "1"}, follow_redirects=True)
         self.assertIn("verliehen", r.get_data(as_text=True))
         self.assertEqual(Loan.query.filter_by(user_id=self.r7.id, returned_at=None).count(), 1)
-        r = self.c.post("/theke", data={"modus": "rueckgabe", "code": "3161484100", "auto": "1"}, follow_redirects=True)
+        r = self.c.post("/theke", data={"modus": "rueckgabe", "code": "316148410X", "auto": "1"}, follow_redirects=True)
         self.assertIn("zurückgenommen", r.get_data(as_text=True))
         self.assertEqual(Loan.query.filter_by(returned_at=None).count(), 0)
 

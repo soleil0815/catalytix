@@ -25,6 +25,7 @@ How the table of contents gets its page numbers (two passes):
 Screenshots: docs/manual/img/ holds screenshots of a running instance with neutral demo data, docs/manual/img/en/ the
 same screenshots of the English interface (same file names). When the interface changes, take new ones at the same
 size (1280×800 viewport at 1.5× for full pages, single cards at 2×, phones 390×760 at 2×) and keep the file names.
+tools/manual_shots.py takes all of them from a throw-away instance with demo data (`… de` or `… en`).
 """
 from __future__ import annotations
 

@@ -1,5 +1,23 @@
 [
  {
+  "version": "3.6.1",
+  "date": "2026-12-06",
+  "items": [
+   {
+    "kind": "improved",
+    "audience": "all",
+    "de": {
+     "title": "Handbuch mit neuen Bildern",
+     "text": "Das deutsche Handbuch (Hilfe → Handbuch (PDF)) zeigt jetzt in allen Bildern den aktuellen Stand."
+    },
+    "en": {
+     "title": "Manual with new pictures",
+     "text": "All pictures in the German manual (Help → Manual (PDF)) now show the current version."
+    }
+   }
+  ]
+ },
+ {
   "version": "3.6.0",
   "date": "2026-12-05",
   "items": [

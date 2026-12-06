@@ -3,6 +3,13 @@
 Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. English version:
 [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 3.6.1 – 06.12.2026
+**Verbessert**
+- **Deutsches Handbuch (PDF) mit neuen Bildschirmfotos:** Alle 45 Bilder zeigen den Stand 3.6 mit allen sieben
+  Reitern der Einstellungen und nur erfundene Beispieldaten. Das Handbuch steht in der Hilfe zum Herunterladen.
+- Neues Werkzeug `tools/manual_shots.py` für die Handbuch-Bilder (Deutsch und Englisch) aus einer Testinstanz ohne
+  Verbindungen nach außen.
+
 ## 3.6.0 – 05.12.2026
 Vorschläge aus dem Code-Audit Dezember 2026.
 

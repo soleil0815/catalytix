@@ -2,6 +2,13 @@
 
 The current version is shown at the bottom left of the sidebar after signing in. German version: [CHANGELOG.md](CHANGELOG.md).
 
+## 3.6.1 – 2026-12-06
+**Improved**
+- **German manual (PDF) with new screenshots:** all 45 pictures show version 3.6 with all seven settings tabs and
+  only invented demo data. The manual can be downloaded from the help.
+- New tool `tools/manual_shots.py` for the manual pictures (German and English) from a test instance without
+  outgoing connections.
+
 ## 3.6.0 – 2026-12-05
 Suggestions from the code audit December 2026.
 

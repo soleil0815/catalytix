@@ -3,6 +3,11 @@
 Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. English version:
 [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 3.6.1-s1 – 08.12.2026 (Sicherheitsupdate)
+Gleiches Programm wie 3.6.1, nur aktualisierte Pakete (monatliches Sicherheitsupdate am Patchday, automatisch gebaut, getestet und mit Trivy geprüft):
+- Basis-Image: `python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 → python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`
+- Python-Pakete: `certifi 2026.10.23 → 2026.11.20`, `charset-normalizer 3.5.2 → 3.5.3`, `click 8.5.0 → 8.5.1`, `pymysql 1.2.3 → 1.2.4`, `sqlalchemy 2.1.6 → 2.1.9`
+
 ## 3.6.1 – 06.12.2026
 **Verbessert**
 - **Deutsches Handbuch (PDF) mit neuen Bildschirmfotos:** Alle 45 Bilder zeigen den Stand 3.6 mit allen sieben

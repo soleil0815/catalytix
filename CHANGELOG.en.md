@@ -2,6 +2,11 @@
 
 The current version is shown at the bottom left of the sidebar after signing in. German version: [CHANGELOG.md](CHANGELOG.md).
 
+## 3.6.1-s1 – 2026-12-08 (security update)
+Same program as 3.6.1, only updated packages (monthly security update on patch day, built, tested and checked with Trivy automatically):
+- Base image: `python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 → python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`
+- Python packages: `certifi 2026.10.23 → 2026.11.20`, `charset-normalizer 3.5.2 → 3.5.3`, `click 8.5.0 → 8.5.1`, `pymysql 1.2.3 → 1.2.4`, `sqlalchemy 2.1.6 → 2.1.9`
+
 ## 3.6.1 – 2026-12-06
 **Improved**
 - **German manual (PDF) with new screenshots:** all 45 pictures show version 3.6 with all seven settings tabs and

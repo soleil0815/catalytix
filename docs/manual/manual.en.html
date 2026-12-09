@@ -485,7 +485,7 @@ docker compose up -d</pre>
   <li><b>Your own values</b> (port, time zone, database, limit for the automatic sign-out …) belong in the <code>.env</code> – everything in it is optional. Additions such as a NAS drive for backups go into a separate <code>docker-compose.override.yml</code>. Both are never touched by updates.</li>
   <li><b>First call:</b> open <code>http://SERVER:9300</code> (e.g. <code>http://library.firma.local:9300</code>) and create the local administrator account. You are asked for the <b>setup code</b>: <code>docker compose exec catalytix docker-entrypoint.sh flask --app wsgi setup-code</code>.</li>
   <li><b>HTTPS:</b> for operation on the internet, the camera and security keys, put the library behind a reverse proxy with a certificate (e.g. Nginx Proxy Manager, Caddy). The proxy must send <code>X-Forwarded-For</code> – the ones mentioned do so by themselves. Do <b>not</b> open port 9300 on the router.</li>
-  <li><b>Built securely:</b> base image, operating-system and Python packages are pinned to exact versions with checksums. Every image is tested and scanned for vulnerabilities before it is published; once a month on patch day (second Tuesday), a security update appears automatically if needed (<code>X.Y.Z-s1</code>, <code>-s2</code> …).</li>
+  <li><b>Built securely:</b> base image, operating-system and Python packages are pinned to exact versions with checksums. Every image is tested and scanned for vulnerabilities before it is published; a security update appears automatically once a month on patch day (second Tuesday) if needed, and as soon as a serious vulnerability has a fix (<code>X.Y.Z-s1</code>, <code>-s2</code> …).</li>
 </ul>
 
 <h3 data-mark="s-update">Update</h3>

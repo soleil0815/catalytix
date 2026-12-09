@@ -1,5 +1,23 @@
 [
  {
+  "version": "3.6.2",
+  "date": "2026-12-10",
+  "items": [
+   {
+    "kind": "security",
+    "audience": "admin",
+    "de": {
+     "title": "Sicherheitsupdates ohne Wartezeit",
+     "text": "Gibt es für eine schwere Lücke im Image eine Korrektur, erscheint das Sicherheitsupdate jetzt am nächsten Morgen – nicht erst am Patchday."
+    },
+    "en": {
+     "title": "Security updates without waiting",
+     "text": "When a serious vulnerability in the image has a fix, the security update now appears the next morning – not only on patch day."
+    }
+   }
+  ]
+ },
+ {
   "version": "3.6.1",
   "date": "2026-12-06",
   "items": [

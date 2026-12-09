@@ -6,6 +6,9 @@
   python3 tools/trivy_scan.py check-ignore       validate .trivyignore (expiry date and reason for every entry)
   python3 tools/trivy_scan.py scan IMAGE         scan; exit code 1 if a HIGH or CRITICAL vulnerability with an
                                                  available fix is found (or a secret). Unfixed findings don't block.
+  python3 tools/trivy_scan.py due IMAGE          for the security update: does the published image need one now?
+                                                 Exit code 0 = yes (same findings as scan), 1 = no, 2 = could not scan.
+                                                 Only a notice on the run, no error annotation.
 
 The result is shown readably on the GitHub run: a table in the job summary and one annotation with the list.
 TRIVY_BIN overrides the binary (used by the self-tests with a stand-in Trivy).
@@ -215,6 +218,26 @@ def scan(image: str, binary: str | None = None, out: Path = Path("trivy.json")) 
     return 1
 
 
+def due(image: str, binary: str | None = None, out: Path = Path("trivy-due.json")) -> int:
+    """Security update outside patch day: 0 = the image has a finding `scan` would block on, 1 = none, 2 = no answer
+    (invalid .trivyignore or Trivy failed – then the daily scan shows the error, the update does not start)."""
+    if check_ignore():
+        print("trivy due: .trivyignore is invalid – no decision (the daily scan reports it)")
+        return 2
+    binary = binary or os.environ.get("TRIVY_BIN") or str(INSTALL_DIR / "trivy")
+    cmd = [binary, "image", "--quiet", "--scanners", "vuln,secret", "--severity", "HIGH,CRITICAL",
+           "--ignore-unfixed", "--ignorefile", str(IGNORE), "--format", "json", "--output", str(out),
+           "--exit-code", "0", image]
+    res = subprocess.run(cmd)
+    if res.returncode != 0 or not out.exists():
+        print(f"trivy due: Trivy exited with {res.returncode} for {image} – no decision")
+        return 2
+    rows = findings(json.loads(out.read_text(encoding="utf-8")))
+    for r in rows:
+        print(f"{r[0]} {r[1]} {r[2]} {r[3]} -> {r[4]}")
+    return 0 if rows else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
@@ -230,6 +253,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if problems else 0
     if argv[0] == "scan" and len(argv) == 2:
         return scan(argv[1])
+    if argv[0] == "due" and len(argv) == 2:
+        return due(argv[1])
     print(__doc__)
     return 2
 

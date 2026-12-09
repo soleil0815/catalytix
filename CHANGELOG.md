@@ -3,6 +3,14 @@
 Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. English version:
 [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 3.6.2 – 10.12.2026
+**Sicherheit**
+- **Sicherheitsupdate sofort, wenn eine Korrektur da ist:** Hat das veröffentlichte Image eine Lücke der Stufe
+  HIGH oder CRITICAL, für die es eine Korrektur gibt, startet das Sicherheitsupdate am nächsten Morgen von selbst –
+  nicht erst am Patchday. Ist die Korrektur noch nicht im Paketarchiv, wird nichts veröffentlicht und es am Morgen
+  danach erneut versucht. Am Patchday läuft es wie bisher. Hilfe, Handbuch, README und SECURITY.md beschreiben das.
+- Abgelaufene Trivy-Ausnahmen (libzstd1, openssl) entfernt – die Korrekturen sind seit 3.6.1-s1 im Image.
+
 ## 3.6.1-s1 – 08.12.2026 (Sicherheitsupdate)
 Gleiches Programm wie 3.6.1, nur aktualisierte Pakete (monatliches Sicherheitsupdate am Patchday, automatisch gebaut, getestet und mit Trivy geprüft):
 - Basis-Image: `python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 → python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`

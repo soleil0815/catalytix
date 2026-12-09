@@ -1,9 +1,10 @@
 #!/bin/sh
 # Patch day? – the second Tuesday of the month (like Microsoft's Patch Tuesday).
 #
-# Security updates are published only then: once a month, predictable for admins, the same day in Catalytix,
-# AssetLotse, Pocket Knife, SAMAUDIT and SAMonboarding. A cron line cannot say "second Tuesday" (day of month and
-# weekday are OR-ed), so the security update workflow starts every Tuesday and this script decides.
+# The regular security update runs then: once a month, predictable for admins, the same day in all programs.
+# A cron line cannot say "second Tuesday" (day of month and weekday are OR-ed), so the security update workflow
+# starts every day and this script decides. On other days it only goes on when the published image has a
+# HIGH/CRITICAL vulnerability with an available fix (tools/trivy_scan.py due).
 #
 #   patchday.sh              today (UTC)
 #   patchday.sh 2026-11-10   a given day

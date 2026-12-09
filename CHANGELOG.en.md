@@ -2,6 +2,14 @@
 
 The current version is shown at the bottom left of the sidebar after signing in. German version: [CHANGELOG.md](CHANGELOG.md).
 
+## 3.6.2 – 2026-12-10
+**Security**
+- **Security update as soon as a fix is there:** if the published image has a HIGH or CRITICAL vulnerability with a
+  fix, the security update starts by itself the next morning – not only on patch day. If the fix is not in the package
+  archive yet, nothing is published and it tries again the morning after. On patch day it runs as before. Help,
+  manual, README and SECURITY.md describe this.
+- Expired Trivy exceptions (libzstd1, openssl) removed – the fixes are in the image since 3.6.1-s1.
+
 ## 3.6.1-s1 – 2026-12-08 (security update)
 Same program as 3.6.1, only updated packages (monthly security update on patch day, built, tested and checked with Trivy automatically):
 - Base image: `python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 → python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`

@@ -11,6 +11,11 @@ The current version is shown at the bottom left of the sidebar after signing in.
 - Expired Trivy exceptions (libzstd1, openssl) removed – the fixes are in the image since 3.6.1-s1.
 - Debian packages at the state of 2026-12-10, including libc6 2.41-12+deb13u6 (CVE-2026-136270, high).
 
+**Fixed**
+- German manual brought in line with the program: menu path *Security → Signed-in devices*, retention "never",
+  button *Confirm with passkey or security key*, exact labels. A new test checks that every label named in the manual
+  exists in the program.
+
 ## 3.6.1-s1 – 2026-12-08 (security update)
 Same program as 3.6.1, only updated packages (monthly security update on patch day, built, tested and checked with Trivy automatically):
 - Base image: `python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 → python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`

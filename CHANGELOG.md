@@ -12,6 +12,11 @@ Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. E
 - Abgelaufene Trivy-Ausnahmen (libzstd1, openssl) entfernt – die Korrekturen sind seit 3.6.1-s1 im Image.
 - Debian-Pakete auf dem Stand vom 10.12.2026, u. a. libc6 2.41-12+deb13u6 (CVE-2026-136270, hoch).
 
+**Behoben**
+- Deutsches Handbuch an das Programm angeglichen: Menüpfad *Sicherheit → Angemeldete Geräte*, Aufbewahrung „nie“,
+  Knopf *Mit Passkey oder Sicherheitsschlüssel bestätigen*, genaue Beschriftungen. Ein neuer Test prüft, dass jede im
+  Handbuch genannte Beschriftung im Programm vorkommt.
+
 ## 3.6.1-s1 – 08.12.2026 (Sicherheitsupdate)
 Gleiches Programm wie 3.6.1, nur aktualisierte Pakete (monatliches Sicherheitsupdate am Patchday, automatisch gebaut, getestet und mit Trivy geprüft):
 - Basis-Image: `python:3.13.18-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 → python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`

@@ -5,11 +5,3 @@
 # Example:
 #   # libfoo in the base image: only used by apt at build time, not reachable at runtime – checked 2026-10-25
 #   CVE-2099-12345 exp:2027-04-25
-
-# libzstd1 1.5.7+dfsg-1 (Debian base image): Debian has not shipped the fix yet (security tracker: trixie still "vulnerable", 2026-11-25). The published 3.5.1 image contains the same version, so 3.5.2 is not worse. Remove with the next security update – checked 2026-11-25.
-CVE-2026-124851 exp:2026-12-09
-
-# openssl, libssl3t64, openssl-provider-legacy 3.5.9-1~deb13u1 (Debian): fix 3.5.10-1~deb13u1 announced, but snapshot.debian.org does not deliver it yet (archive state 2026-12-05 has 3.5.9). The published 3.5.2 image has the older 3.5.7, so 3.5.3 is not worse. Exception approved by the owner; the next security update brings the fix – checked 2026-12-05.
-CVE-2026-107494 exp:2026-12-19
-# same packages, same reason as above (openssl 3.5.9 → 3.5.10) – approved by the owner, checked 2026-12-05.
-CVE-2026-124709 exp:2026-12-19

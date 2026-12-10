@@ -199,14 +199,14 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn(": write", workflow(name), name)
 
     def test_schedules(self):
-        self.assertRegex(workflow("security-update.yml"), r'cron: "\d+ [0-6] \* \* 2"')      # Tuesday morning …
+        self.assertRegex(workflow("security-update.yml"), r'cron: "\d+ [0-6] \* \* \*"')     # every morning …
         self.assertRegex(workflow("scan.yml"), r'cron: "\d+ \d+ \* \* \*"')                  # daily
         self.assertRegex(workflow("foundation.yml"), r'cron: "\d+ \d+ \* \* 1"')             # weekly
         for name in ("security-update.yml", "scan.yml", "foundation.yml"):
             self.assertIn("workflow_dispatch:", workflow(name), name)                        # can be started manually
 
     def test_patchday(self):
-        # … but only patch day (the second Tuesday of the month) goes on – by hand any day
+        # … but only patch day (the second Tuesday of the month) or a fixable finding in :latest goes on – by hand any day
         import datetime as dt
         import subprocess
         script = ROOT / "tools" / "patchday.sh"
@@ -225,6 +225,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('[ "$EVENT" != schedule ]', jobs(text)["patchday"])
         self.assertIn("needs.patchday.outputs.due == 'true'", jobs(text)["update"])
         self.assertNotIn("write", jobs(text)["patchday"])
+        self.assertIn('python3 tools/trivy_scan.py due "$image"', jobs(text)["patchday"])
+        self.assertIn("0) echo \"due=true\"", jobs(text)["patchday"])
 
     def test_publishing_jobs_never_concurrent_and_only_from_main(self):
         publishing = [("build.yml", "state"), ("build.yml", "platform"), ("build.yml", "publish"),
@@ -491,6 +493,34 @@ class TrivyFlowTests(unittest.TestCase):
             with mock.patch("sys.stdout") as stdout:
                 self.assertEqual(trivy_scan.scan("x", binary=str(bad), out=Path(tmp) / "o.json"), 1)
             self.assertIn("Trivy could not scan", "".join(c.args[0] for c in stdout.write.call_args_list))
+
+    def run_due(self, report, rc=0):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = FakeTrivy(Path(tmp), report, rc)
+            with mock.patch("sys.stdout") as stdout:
+                code = trivy_scan.due("image:test", binary=str(fake.bin), out=Path(tmp) / "due.json")
+            return code, "".join(c.args[0] for c in stdout.write.call_args_list)
+
+    def test_due_starts_the_security_update_for_a_fixable_finding(self):
+        # owner's decision 2026-12-10: a fixable HIGH/CRITICAL finding in :latest starts the update at once
+        code, printed = self.run_due({"Results": [{"Target": "x", "Vulnerabilities": [vuln("HIGH", "CVE-9")]}]})
+        self.assertEqual(code, 0)
+        self.assertIn("CVE-9", printed)
+        self.assertNotIn("::error", printed)                    # a reason to update, not an error of this run
+
+    def test_due_not_for_unfixed_or_lower_findings(self):
+        code, _ = self.run_due({"Results": [{"Target": "x", "Vulnerabilities": [
+            vuln("CRITICAL", "CVE-5", fixed=""), vuln("MEDIUM", "CVE-6")]}]})
+        self.assertEqual(code, 1)
+
+    def test_due_not_for_a_secret_and_never_prints_it(self):
+        code, printed = self.run_due({"Results": [{"Target": "/app/x", "Secrets": [
+            {"Severity": "HIGH", "RuleID": "aws-key", "Title": "AWS key", "Match": "AKIA-NOT-A-REAL-KEY"}]}]})
+        self.assertEqual(code, 1)                               # a new package version cannot remove a secret
+        self.assertNotIn("AKIA", printed)
+
+    def test_due_without_answer_when_trivy_fails(self):
+        self.assertEqual(self.run_due({}, rc=3)[0], 2)
 
     def test_download_checked_against_sha256(self):
         lockdata = trivy_scan.read_lock(arch="amd64")

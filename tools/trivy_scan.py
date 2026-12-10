@@ -6,6 +6,10 @@
   python3 tools/trivy_scan.py check-ignore       validate .trivyignore (expiry date and reason for every entry)
   python3 tools/trivy_scan.py scan IMAGE         scan; exit code 1 if a HIGH or CRITICAL vulnerability with an
                                                  available fix is found (or a secret). Unfixed findings don't block.
+  python3 tools/trivy_scan.py due IMAGE          for the security update: does the published image need one now?
+                                                 Exit code 0 = yes (a HIGH/CRITICAL vulnerability with a fix, as in
+                                                 scan), 1 = no (also a secret alone), 2 = could not scan.
+                                                 Only a notice on the run, no error annotation.
 
 The result is shown readably on the GitHub run: a table in the job summary and one annotation with the list.
 TRIVY_BIN overrides the binary (used by the self-tests with a stand-in Trivy).
@@ -215,6 +219,31 @@ def scan(image: str, binary: str | None = None, out: Path = Path("trivy.json")) 
     return 1
 
 
+def due(image: str, binary: str | None = None, out: Path = Path("trivy-due.json")) -> int:
+    """Security update outside patch day: 0 = the image has a vulnerability `scan` would block on, 1 = none, 2 = no answer
+    (invalid .trivyignore or Trivy failed – then the daily scan shows the error, the update does not start)."""
+    if check_ignore():
+        print("trivy due: .trivyignore is invalid – no decision (the daily scan reports it)")
+        return 2
+    binary = binary or os.environ.get("TRIVY_BIN") or str(INSTALL_DIR / "trivy")
+    cmd = [binary, "image", "--quiet", "--scanners", "vuln,secret", "--severity", "HIGH,CRITICAL",
+           "--ignore-unfixed", "--ignorefile", str(IGNORE), "--format", "json", "--output", str(out),
+           "--exit-code", "0", image]
+    res = subprocess.run(cmd)
+    if res.returncode != 0 or not out.exists():
+        print(f"trivy due: Trivy exited with {res.returncode} for {image} – no decision")
+        return 2
+    # only vulnerabilities: a security update can fix them (new packages); a secret in the image cannot – the daily
+    # scan reports it. Nothing of a secret is printed here.
+    vulns = [(v.get("Severity", ""), v.get("VulnerabilityID", ""), v.get("PkgName", ""))
+             for res in json.loads(out.read_text(encoding="utf-8")).get("Results") or []
+             for v in res.get("Vulnerabilities") or []
+             if v.get("Severity") in ("HIGH", "CRITICAL") and v.get("FixedVersion")]
+    for sev, vid, pkg in vulns:
+        print(f"{sev} {vid} {pkg}")
+    return 0 if vulns else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
@@ -230,6 +259,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if problems else 0
     if argv[0] == "scan" and len(argv) == 2:
         return scan(argv[1])
+    if argv[0] == "due" and len(argv) == 2:
+        return due(argv[1])
     print(__doc__)
     return 2
 

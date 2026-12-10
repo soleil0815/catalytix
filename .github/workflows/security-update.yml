@@ -1,8 +1,12 @@
-# Monthly security update on patch day – the second Tuesday of the month (like Microsoft's Patch Tuesday), early in
-# the morning, automatically; can also be started by hand at any time (Actions → Security update → Run workflow).
-# The schedule starts every Tuesday; tools/patchday.sh lets only the second one through (a cron line cannot say
-# "second Tuesday"). Same day in all programs (Catalytix, AssetLotse, Pocket Knife, SAMAUDIT, SAMonboarding).
-#
+# Security update – automatically early every morning when it is due, or by hand at any time (Actions → Security update
+# → Run workflow). Due is (job patchday):
+#   - patch day – the second Tuesday of the month (like Microsoft's Patch Tuesday, the same day in all programs;
+#     tools/patchday.sh decides, a cron line cannot say "second Tuesday"), or
+#   - on any other day: the published :latest has a HIGH/CRITICAL vulnerability with an available fix (the same
+#     findings the daily scan blocks on, tools/trivy_scan.py due). Owner's decision 2026-12-10: such a fix is
+#     published as soon as it is there, not a month later. If the fix is not in the archive yet (e.g. younger than
+#     the archive state of yesterday 00:00 UTC, or a Python release younger than the cool-down), the build changes
+#     nothing and nothing is published – the next morning tries again.
 # update  1. Code of the highest release (tag v<version>; never unreleased commits from main).
 #         2. tools/lock.py update: newest base image, Debian packages and Python packages – only INSIDE the foundation
 #            (Debian 13 "trixie", Python 3.13, every package within its major version, calendar versions like
@@ -26,7 +30,7 @@ name: Security update
 
 on:
   schedule:
-    - cron: "17 4 * * 2"          # Tuesdays 04:17 UTC – only patch day (2nd Tuesday) continues, see job patchday
+    - cron: "17 4 * * *"          # every day 04:17 UTC – goes on on patch day or with a fixable finding, see job patchday
   workflow_dispatch:
     inputs:
       cooldown_days:
@@ -48,32 +52,57 @@ defaults:
 
 jobs:
   patchday:
-    name: Patch day (second Tuesday)?
+    name: Patch day or a fixable finding?
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
+      packages: read                # pull the published :latest for the scan
     outputs:
       due: ${{ steps.check.outputs.due }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: tools/patchday.sh
+          sparse-checkout: |
+            tools/patchday.sh
+            tools/trivy_scan.py
+            tools/trivy.lock
+            .trivyignore
           sparse-checkout-cone-mode: false
 
-      - name: Check the day
+      - name: Check the day, else the published image
         id: check
         env:
           EVENT: ${{ github.event_name }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # by hand: any day; scheduled: only on patch day
+          # by hand: any day; scheduled: on patch day, else only with a fixable HIGH/CRITICAL finding in :latest
           if [ "$EVENT" != schedule ] || sh tools/patchday.sh; then
             echo "due=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "due=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Not patch day – the security update runs on the second Tuesday of the month."
+            exit 0
           fi
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
+          pulled=true
+          docker pull -q "$image" >/dev/null || pulled=false
+          docker logout ghcr.io >/dev/null
+          if [ "$pulled" != true ]; then
+            echo "due=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Security update::Could not pull $image – not started today."
+            exit 0
+          fi
+          python3 tools/trivy_scan.py install
+          rc=0
+          python3 tools/trivy_scan.py due "$image" || rc=$?
+          case "$rc" in
+            0) echo "due=true" >> "$GITHUB_OUTPUT"
+               echo "::notice title=Security update::The published image has a vulnerability with an available fix – the security update starts now." ;;
+            1) echo "due=false" >> "$GITHUB_OUTPUT"
+               echo "::notice::Not patch day and nothing to fix in the published image." ;;
+            *) echo "due=false" >> "$GITHUB_OUTPUT"
+               echo "::warning title=Security update::Trivy gave no answer – not started today (the daily scan shows why)." ;;
+          esac
 
   update:
     name: Update, build, test, scan, push

@@ -21,8 +21,8 @@ described in the change log and, if you like, credited to you. Please give us re
 before you disclose details.
 
 ### Supported versions
-Only the **newest release** (image tag `latest`) gets fixes, including its monthly security updates on patch day (`X.Y.Z-sN`,
-same program with updated packages). Please update before reporting – the issue may already be fixed
+Only the **newest release** (image tag `latest`) gets fixes, including its security updates (`X.Y.Z-sN`,
+same program with updated packages – monthly on patch day and as soon as a serious vulnerability has a fix). Please update before reporting – the issue may already be fixed
 ([change log](CHANGELOG.en.md)).
 
 ### Scope
@@ -31,8 +31,8 @@ In scope: the program in this repository and the published image `ghcr.io/soleil
 
 Not in scope: findings that need admin access to the server or the `data/` folder, missing hardening without a
 concrete attack, problems of your own reverse proxy, mail server or directory, and denial of service through
-large amounts of requests. Known package findings in the image are handled automatically (daily Trivy scan, monthly
-security update on patch day) – report them only if a fix is available and not yet included.
+large amounts of requests. Known package findings in the image are handled automatically (daily Trivy scan, security update
+on patch day and as soon as a fix for a HIGH/CRITICAL finding is available) – report them only if a fix is available and not yet included.
 
 ## Deutsch
 
@@ -55,8 +55,8 @@ behoben; die Korrektur steht im CHANGELOG, auf Wunsch mit Ihrem Namen. Bitte geb
 Korrektur zu veröffentlichen, bevor Sie Einzelheiten bekannt machen.
 
 ### Unterstützte Versionen
-Korrekturen gibt es nur für die **neueste Version** (Image-Tag `latest`) samt ihren monatlichen Sicherheitsupdates am Patchday
-(`X.Y.Z-sN`, gleiches Programm mit aktualisierten Paketen). Bitte vor einer Meldung aktualisieren – vielleicht ist
+Korrekturen gibt es nur für die **neueste Version** (Image-Tag `latest`) samt ihren Sicherheitsupdates
+(`X.Y.Z-sN`, gleiches Programm mit aktualisierten Paketen – monatlich am Patchday und sobald es für eine schwere Lücke eine Korrektur gibt). Bitte vor einer Meldung aktualisieren – vielleicht ist
 das Problem schon behoben ([CHANGELOG](CHANGELOG.md)).
 
 ### Umfang
@@ -66,4 +66,4 @@ einschließlich `update.sh` und `docker-compose.yml`.
 Nicht dazu gehören: Funde, die Admin-Zugriff auf den Server oder den Ordner `data/` voraussetzen, fehlende Härtung
 ohne konkreten Angriff, Probleme des eigenen Reverse-Proxys, Mailservers oder Verzeichnisdienstes sowie
 Überlastung durch sehr viele Anfragen. Bekannte Paket-Funde im Image werden automatisch behandelt (täglicher
-Trivy-Scan, monatliches Sicherheitsupdate am Patchday) – bitte nur melden, wenn es eine Korrektur gibt, die noch fehlt.
+Trivy-Scan, Sicherheitsupdate am Patchday und sobald es für einen HIGH/CRITICAL-Fund eine Korrektur gibt) – bitte nur melden, wenn es eine Korrektur gibt, die noch fehlt.

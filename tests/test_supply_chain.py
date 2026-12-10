@@ -513,6 +513,12 @@ class TrivyFlowTests(unittest.TestCase):
             vuln("CRITICAL", "CVE-5", fixed=""), vuln("MEDIUM", "CVE-6")]}]})
         self.assertEqual(code, 1)
 
+    def test_due_not_for_a_secret_and_never_prints_it(self):
+        code, printed = self.run_due({"Results": [{"Target": "/app/x", "Secrets": [
+            {"Severity": "HIGH", "RuleID": "aws-key", "Title": "AWS key", "Match": "AKIA-NOT-A-REAL-KEY"}]}]})
+        self.assertEqual(code, 1)                               # a new package version cannot remove a secret
+        self.assertNotIn("AKIA", printed)
+
     def test_due_without_answer_when_trivy_fails(self):
         self.assertEqual(self.run_due({}, rc=3)[0], 2)
 

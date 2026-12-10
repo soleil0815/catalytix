@@ -7,7 +7,8 @@
   python3 tools/trivy_scan.py scan IMAGE         scan; exit code 1 if a HIGH or CRITICAL vulnerability with an
                                                  available fix is found (or a secret). Unfixed findings don't block.
   python3 tools/trivy_scan.py due IMAGE          for the security update: does the published image need one now?
-                                                 Exit code 0 = yes (same findings as scan), 1 = no, 2 = could not scan.
+                                                 Exit code 0 = yes (a HIGH/CRITICAL vulnerability with a fix, as in
+                                                 scan), 1 = no (also a secret alone), 2 = could not scan.
                                                  Only a notice on the run, no error annotation.
 
 The result is shown readably on the GitHub run: a table in the job summary and one annotation with the list.
@@ -219,7 +220,7 @@ def scan(image: str, binary: str | None = None, out: Path = Path("trivy.json")) 
 
 
 def due(image: str, binary: str | None = None, out: Path = Path("trivy-due.json")) -> int:
-    """Security update outside patch day: 0 = the image has a finding `scan` would block on, 1 = none, 2 = no answer
+    """Security update outside patch day: 0 = the image has a vulnerability `scan` would block on, 1 = none, 2 = no answer
     (invalid .trivyignore or Trivy failed – then the daily scan shows the error, the update does not start)."""
     if check_ignore():
         print("trivy due: .trivyignore is invalid – no decision (the daily scan reports it)")
@@ -232,10 +233,15 @@ def due(image: str, binary: str | None = None, out: Path = Path("trivy-due.json"
     if res.returncode != 0 or not out.exists():
         print(f"trivy due: Trivy exited with {res.returncode} for {image} – no decision")
         return 2
-    rows = findings(json.loads(out.read_text(encoding="utf-8")))
-    for r in rows:
-        print(f"{r[0]} {r[1]} {r[2]} {r[3]} -> {r[4]}")
-    return 0 if rows else 1
+    # only vulnerabilities: a security update can fix them (new packages); a secret in the image cannot – the daily
+    # scan reports it. Nothing of a secret is printed here.
+    vulns = [(v.get("Severity", ""), v.get("VulnerabilityID", ""), v.get("PkgName", ""))
+             for res in json.loads(out.read_text(encoding="utf-8")).get("Results") or []
+             for v in res.get("Vulnerabilities") or []
+             if v.get("Severity") in ("HIGH", "CRITICAL") and v.get("FixedVersion")]
+    for sev, vid, pkg in vulns:
+        print(f"{sev} {vid} {pkg}")
+    return 0 if vulns else 1
 
 
 def main(argv: list[str] | None = None) -> int:

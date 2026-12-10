@@ -10,6 +10,7 @@ Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. E
   nicht erst am Patchday. Ist die Korrektur noch nicht im Paketarchiv, wird nichts veröffentlicht und es am Morgen
   danach erneut versucht. Am Patchday läuft es wie bisher. Hilfe, Handbuch, README und SECURITY.md beschreiben das.
 - Abgelaufene Trivy-Ausnahmen (libzstd1, openssl) entfernt – die Korrekturen sind seit 3.6.1-s1 im Image.
+- Debian-Pakete auf dem Stand vom 10.12.2026, u. a. libc6 2.41-12+deb13u6 (CVE-2026-136270, hoch).
 
 ## 3.6.1-s1 – 08.12.2026 (Sicherheitsupdate)
 Gleiches Programm wie 3.6.1, nur aktualisierte Pakete (monatliches Sicherheitsupdate am Patchday, automatisch gebaut, getestet und mit Trivy geprüft):

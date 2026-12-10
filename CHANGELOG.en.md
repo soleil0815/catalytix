@@ -9,6 +9,7 @@ The current version is shown at the bottom left of the sidebar after signing in.
   archive yet, nothing is published and it tries again the morning after. On patch day it runs as before. Help,
   manual, README and SECURITY.md describe this.
 - Expired Trivy exceptions (libzstd1, openssl) removed – the fixes are in the image since 3.6.1-s1.
+- Debian packages at the state of 2026-12-10, including libc6 2.41-12+deb13u6 (CVE-2026-136270, high).
 
 ## 3.6.1-s1 – 2026-12-08 (security update)
 Same program as 3.6.1, only updated packages (monthly security update on patch day, built, tested and checked with Trivy automatically):

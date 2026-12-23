@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ _("Verarbeitungsverzeichnis") }}{% endblock %}
+{% macro line(name, label, type="text", required=false, span=6, hint="") %}
+<div class="field span-{{ span }}"><label for="f-{{ name }}">{{ label }}{% if required %} <span class="req" title="{{ _('Pflichtangabe') }}">*</span>{% endif %}</label>
+  <input id="f-{{ name }}" type="{{ type }}" name="{{ name }}" value="{{ s(name) }}" maxlength="{{ line_max }}" autocomplete="off">
+  {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}</div>
+{% endmacro %}
+{% macro area(name, label, required=false, rows=3, hint="", placeholder="") %}
+<div class="field span-6"><label for="f-{{ name }}">{{ label }}{% if required %} <span class="req" title="{{ _('Pflichtangabe') }}">*</span>{% endif %}</label>
+  <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}" maxlength="{{ text_max }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}>{{ s(name) }}</textarea>
+  {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}</div>
+{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div><div class="eyebrow"><a href="{{ url_for('admin.settings', bereich='datenschutz') }}">{{ _("Einstellungen") }} · {{ _p("settings", "Datenschutz") }}</a></div>
+    <h1>{{ _("Verarbeitungsverzeichnis") }}</h1>
+    <p>{{ _("Verzeichnis von Verarbeitungstätigkeiten nach Art. 30 DSGVO für den Datenschutzbeauftragten.") }}</p></div>
+  <div class="actions"><a class="btn" href="{{ url_for('admin.processing_print') }}">{{ _("Druckansicht") }}</a></div>
+</div>
+
+{% if missing %}
+<div class="notice warn" style="margin-bottom: 16px" data-record-missing>{{ icon("alert") }}<span><b>{{ _("Noch auszufüllen:") }}</b>
+  {% for name, label in missing %}<a href="#f-{{ name }}">{{ label }}</a>{{ ", " if not loop.last }}{% endfor %}</span></div>
+{% else %}
+<div class="notice ok" style="margin-bottom: 16px">{{ icon("check") }}<span>{{ _("Alle Pflichtangaben sind ausgefüllt.") }}{% if updated %} {{ _("Zuletzt geändert: {when}", when=updated|datetime) }}{% endif %}</span></div>
+{% endif %}
+{% if notes %}
+<div class="notice" style="margin-bottom: 16px" data-record-notes>{{ icon("help") }}<div><b>{{ _("Bitte prüfen:") }}</b>
+  <ul style="margin: 4px 0 0; padding-left: 18px">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+
+<form method="post" action="{{ url_for('admin.processing_record') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="grid grid-2">
+    <section class="card card-pad" id="verantwortlicher">
+      <h2 style="margin-bottom: 14px">{{ _("Verantwortlicher") }}</h2>
+      <div class="form-grid">
+        {{ line("vvt_controller_name", _("Einrichtung"), required=true) }}
+        {{ area("vvt_controller_address", _("Anschrift"), required=true) }}
+        {{ line("vvt_controller_head", _("Vertreten durch"), hint=_("z. B. Geschäftsführung oder Schulleitung")) }}
+        {{ line("vvt_controller_phone", _("Telefon"), "tel", span=3) }}
+        {{ line("vvt_controller_email", _("E-Mail"), "email", required=true, span=3, hint=_("oder Telefon")) }}
+        {{ line("vvt_dept", _("Zuständige Abteilung"), span=3) }}
+        {{ line("vvt_contact", _("Ansprechpartner"), span=3) }}
+      </div>
+    </section>
+
+    <section class="card card-pad" id="datenschutzbeauftragter">
+      <h2 style="margin-bottom: 14px">{{ _("Datenschutzbeauftragter") }}</h2>
+      <div class="form-grid">
+        {{ line("vvt_dpo_name", _("Name"), required=true) }}
+        {{ area("vvt_dpo_address", _("Anschrift")) }}
+        {{ line("vvt_dpo_phone", _("Telefon"), "tel", span=3) }}
+        {{ line("vvt_dpo_email", _("E-Mail"), "email", required=true, span=3, hint=_("oder Telefon oder Anschrift")) }}
+      </div>
+      <label class="check"><input type="checkbox" name="vvt_dpo_none" value="1" {{ 'checked' if s('vvt_dpo_none') == '1' }}>
+        <span>{{ _("Kein Datenschutzbeauftragter bestellt") }}<small class="muted">{{ _("nur, wenn keine Pflicht dazu besteht") }}</small></span></label>
+    </section>
+
+    <section class="card card-pad" id="betrieb">
+      <h2 style="margin-bottom: 14px">{{ _("Betrieb des Servers") }}</h2>
+      <div class="field"><label for="f-vvt_operation">{{ _("Wo läuft das Programm?") }} <span class="req" title="{{ _('Pflichtangabe') }}">*</span></label>
+        <select id="f-vvt_operation" name="vvt_operation"><option value="">{{ _("bitte auswählen") }}</option>
+          {% for key, label in operations.items() %}<option value="{{ key }}" {{ 'selected' if s('vvt_operation') == key }}>{{ label }}</option>{% endfor %}</select></div>
+      {{ area("vvt_provider", _("Dienstleister: Name und Anschrift"), hint=_("Pflichtangabe nur beim Betrieb durch einen Dienstleister")) }}
+      <div class="field"><label for="f-vvt_dpa">{{ _("Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO)") }}</label>
+        <select id="f-vvt_dpa" name="vvt_dpa">
+          {% for key, label in [("", _("keine Angabe")), ("yes", _("vorhanden")), ("no", _("nicht vorhanden"))] %}<option value="{{ key }}" {{ 'selected' if s('vvt_dpa') == key }}>{{ label }}</option>{% endfor %}</select></div>
+    </section>
+
+    <section class="card card-pad" id="rechtsgrundlage">
+      <h2 style="margin-bottom: 14px">{{ _("Rechtsgrundlage") }}</h2>
+      <div class="field"><label for="f-vvt_legal_basis">{{ _("Grundlage der Verarbeitung") }}</label>
+        <select id="f-vvt_legal_basis" name="vvt_legal_basis"><option value="">{{ _("bitte auswählen") }}</option>
+          {% for key, label in legal_bases.items() %}<option value="{{ key }}" {{ 'selected' if s('vvt_legal_basis') == key }}>{{ label }}</option>{% endfor %}</select>
+        <div class="hint">{{ _("Welche zutrifft, hängt von Ihrer Einrichtung ab – im Zweifel den Datenschutzbeauftragten fragen.") }}</div></div>
+      {{ area("vvt_legal_note", _("Erläuterung oder weitere Grundlagen"), hint=_("z. B. das Schulgesetz des Landes")) }}
+    </section>
+  </div>
+
+  <h2 style="margin: 28px 0 6px">{{ _("Vom Programm eingetragen") }}</h2>
+  <p class="muted" style="margin: 0 0 16px">{{ _("Diese Angaben folgen den aktuellen Einstellungen und ändern sich mit ihnen. Ihre Ergänzungen bleiben erhalten.") }}</p>
+  <div class="grid grid-2">
+    {% for sec in sections %}
+    <section class="card card-pad" id="{{ sec.key }}">
+      <h2 style="margin-bottom: 8px">{{ sec.title }}</h2>
+      <ul class="record-items">{% for item in sec.items %}<li>{{ item }}</li>{% endfor %}</ul>
+      {{ area(sec.field, _("Ergänzungen"), rows=2, hint=sec.hint) }}
+    </section>
+    {% endfor %}
+  </div>
+  <div class="actions" style="margin-top: 20px; justify-content: flex-end">
+    <button class="btn primary lg">{{ icon("check") }} {{ _("Speichern") }}</button>
+  </div>
+</form>
+{% endblock %}

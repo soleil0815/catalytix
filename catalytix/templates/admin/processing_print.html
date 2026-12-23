@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ _("Verzeichnis von Verarbeitungstätigkeiten") }}{% endblock %}
+{% macro val(name, label="") %}
+{%- if s(name) %}<span class="pre">{{ s(name) }}</span>{% elif name in missing %}<mark class="record-gap">{{ _("fehlt noch") }}</mark>{% else %}–{% endif -%}
+{% endmacro %}
+{% block content %}
+<div class="actions" style="margin-bottom: 18px">
+  <button type="button" class="btn primary" data-print>{{ _("Drucken oder als PDF speichern") }}</button>
+  <a class="btn" href="{{ url_for('admin.processing_record') }}">{{ icon("edit") }} {{ _("Bearbeiten") }}</a>
+</div>
+<article class="card card-pad record">
+  <header>
+    <h1>{{ _("Verzeichnis von Verarbeitungstätigkeiten") }}</h1>
+    <p>{{ _("nach Art. 30 Abs. 1 DSGVO") }} · {{ _("Verarbeitungstätigkeit: Betrieb der Bibliothek „{name}“", name=s('library_name')) }}</p>
+    {% if missing %}<p class="record-gap">{{ _n("Entwurf – es fehlt noch {n} Pflichtangabe.", "Entwurf – es fehlen noch {n} Pflichtangaben.", missing|length) }}</p>{% endif %}
+  </header>
+
+  <section><h2>{{ _("Verantwortlicher") }}</h2>
+    <dl class="kv">
+      <dt>{{ _("Einrichtung") }}</dt><dd>{{ val("vvt_controller_name") }}</dd>
+      <dt>{{ _("Anschrift") }}</dt><dd>{{ val("vvt_controller_address") }}</dd>
+      {% if s("vvt_controller_head") %}<dt>{{ _("Vertreten durch") }}</dt><dd>{{ val("vvt_controller_head") }}</dd>{% endif %}
+      {% if s("vvt_controller_phone") %}<dt>{{ _("Telefon") }}</dt><dd>{{ val("vvt_controller_phone") }}</dd>{% endif %}
+      {% if s("vvt_controller_email") or not s("vvt_controller_phone") %}<dt>{{ _("E-Mail") }}</dt><dd>{{ val("vvt_controller_email") }}</dd>{% endif %}
+      {% if s("vvt_dept") %}<dt>{{ _("Zuständige Abteilung") }}</dt><dd>{{ val("vvt_dept") }}</dd>{% endif %}
+      {% if s("vvt_contact") %}<dt>{{ _("Ansprechpartner") }}</dt><dd>{{ val("vvt_contact") }}</dd>{% endif %}
+    </dl></section>
+
+  <section><h2>{{ _("Datenschutzbeauftragter") }}</h2>
+    {% if s("vvt_dpo_none") == "1" %}<p>{{ _("Kein Datenschutzbeauftragter bestellt") }}</p>
+    {% else %}<dl class="kv">
+      <dt>{{ _("Name") }}</dt><dd>{{ val("vvt_dpo_name") }}</dd>
+      {% if s("vvt_dpo_address") %}<dt>{{ _("Anschrift") }}</dt><dd>{{ val("vvt_dpo_address") }}</dd>{% endif %}
+      {% if s("vvt_dpo_phone") %}<dt>{{ _("Telefon") }}</dt><dd>{{ val("vvt_dpo_phone") }}</dd>{% endif %}
+      {% if s("vvt_dpo_email") or "vvt_dpo_email" in missing %}<dt>{{ _("E-Mail") }}</dt><dd>{{ val("vvt_dpo_email") }}</dd>{% endif %}
+    </dl>{% endif %}</section>
+
+  <section><h2>{{ _("Betrieb des Servers") }}</h2>
+    <dl class="kv">
+      <dt>{{ _("Betrieb") }}</dt><dd>{% if operations[s("vvt_operation")] %}{{ operations[s("vvt_operation")] }}{% else %}{{ val("vvt_operation") }}{% endif %}</dd>
+      {% if s("vvt_operation") == "provider" or s("vvt_provider") %}<dt>{{ _("Dienstleister") }}</dt><dd>{{ val("vvt_provider") }}</dd>{% endif %}
+      {% if s("vvt_operation") == "provider" or s("vvt_dpa") %}<dt>{{ _("Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO)") }}</dt>
+      <dd>{{ {"yes": _("vorhanden"), "no": _("nicht vorhanden")}.get(s("vvt_dpa"), _("keine Angabe")) }}</dd>{% endif %}
+    </dl></section>
+
+  <section><h2>{{ _("Rechtsgrundlage") }}</h2>
+    <p>{{ legal_bases[s("vvt_legal_basis")] or _("keine Angabe") }}</p>
+    {% if s("vvt_legal_note") %}<p class="pre">{{ s("vvt_legal_note") }}</p>{% endif %}</section>
+
+  {% for sec in sections %}
+  <section><h2>{{ sec.title }}</h2>
+    <ul class="record-items">{% for item in sec.items %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% if sec.extra %}<p class="pre">{{ sec.extra }}</p>{% endif %}</section>
+  {% endfor %}
+
+  <footer>{{ _("Stand: {date}", date=today|day) }}{% if updated %} · {{ _("Angaben zuletzt geändert: {when}", when=updated|day) }}{% endif %} · {{ _("Programmversion {version}", version=version) }}</footer>
+</article>
+{% endblock %}

@@ -1,6 +1,6 @@
 # Catalytix
 
-**Version 3.6.2** – see [CHANGELOG.en.md](CHANGELOG.en.md) for changes ([German](CHANGELOG.md)). · [Deutsche Version](README.de.md) · Developed by [helfi.space](https://helfi.space)
+**Version 3.7.0** – see [CHANGELOG.en.md](CHANGELOG.en.md) for changes ([German](CHANGELOG.md)). · [Deutsche Version](README.de.md) · Developed by [helfi.space](https://helfi.space)
 
 Web-based library management with ISBN scanning, lending, groups and sign-in via Active Directory (Windows Server or Samba). Free software under the [GNU AGPL v3](#license). “Catalytix” is the project name – the interface only shows the name of your library.
 
@@ -411,6 +411,8 @@ Enter the addresses of your **imprint (Impressum) and privacy policy** under *Ad
 The privacy policy should list what Catalytix stores: name, username, e-mail address, group memberships, loans with dates, a log of sent e-mails and, with two-factor authentication, the registered keys. With the **AD people cache** (see Active Directory), also name, username, e-mail and groups of all AD people who may use the library – even without a loan; they are deleted at the sync as soon as someone is disabled, deleted or no longer entitled in AD, and immediately when the cache is switched off. The **program log** in the data folder (`data/logs/`, from 3.4.0) contains usernames and IP addresses of sign-ins and errors and is deleted after 31 days. If the server is operated by someone other than the institution itself, you need a data processing agreement (Art. 28 GDPR).
 
 **Retention periods** (*Einstellungen → Datenschutz → Aufbewahrung*, Settings → Privacy → Retention, default **12 months**): completed loans are deleted automatically the configured time after their return, and so are e-mail log entries. Only the number of loans per book is kept, so statistics stay correct. Active and overdue loans and their reminder entries are never deleted. The job runs once a day; „Jetzt bereinigen“ (Clean up now) or `flask --app wsgi apply-retention` runs it immediately. When a user is deleted, their loans are removed at once (the per-book count is kept). Unconfirmed self-registrations are deleted after 7 days. State the retention period in your privacy policy as well.
+
+**Record of processing activities under Art. 30 GDPR** (*Einstellungen → Datenschutz → Verarbeitungsverzeichnis*, Settings → Privacy → Record of processing, from 3.7.0): a template for the data protection officer. You enter the controller, the data protection officer, who runs the server and the legal basis; purposes, data subjects, data, recipients, deletion periods and protective measures follow the current settings and can be supplemented. Output as a PDF through the print view. The data protection officer should check the legal basis and completeness.
 
 ## Security
 

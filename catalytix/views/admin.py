@@ -529,7 +529,8 @@ SETTINGS_TABS = {"allgemein": "settings", "ausleihe": "loan", "katalog": "book",
                  "sicherheit": "shield", "datenschutz": "lock", "wartung": "tool"}
 # Anchors of the old single page (links in notices, help, bookmarks) → tab
 SETTINGS_ANCHORS = {"aufbewahrung": "datenschutz", "rechtliches": "datenschutz", "abmeldung": "sicherheit",
-                    "zwei-faktor": "sicherheit", "leseproben": "katalog", "isbn": "katalog", "vormerken": "ausleihe",
+                    "zwei-faktor": "sicherheit", "verzeichnis": "datenschutz",
+                    "leseproben": "katalog", "isbn": "katalog", "vormerken": "ausleihe",
                     "registrierung": "konten", "passkeys": "sicherheit", "diagnose": "wartung",
                     "versionen": "wartung"}
 
@@ -654,7 +655,15 @@ def settings():
                            google_key_set=bool(get_setting("google_api_key")),
                            google_quota=reading_sample_quota(),
                            groups=Group.query.order_by(Group.name).all(), mail_on=mail_active(),
-                           **_maintenance_context(tab))
+                           **_privacy_context(tab), **_maintenance_context(tab))
+
+
+def _privacy_context(tab: str) -> dict:
+    if tab != "datenschutz":
+        return {}
+    from .. import processing
+    return {"record_started": processing.started(), "record_missing": len(processing.missing()),
+            "record_updated": processing.updated()}
 
 
 def _maintenance_context(tab: str) -> dict:
@@ -667,6 +676,35 @@ def _maintenance_context(tab: str) -> dict:
     return {"update": updatecheck.status(), "diag_query": query, "diag_hits": diagnostics.lookup(query) if query else [],
             "diag_alias_count": DiagAlias.query.count(), "diag_days": diagnostics.DAYS_DEFAULT,
             "diag_days_max": diagnostics.DAYS_MAX}
+
+
+# ---------------------------------------------------------------- Record of processing activities (Art. 30 GDPR)
+@bp.route("/verarbeitungsverzeichnis", methods=["GET", "POST"])
+@admin_required
+def processing_record():
+    from .. import processing
+    if request.method == "POST":
+        processing.save(request.form)
+        db.session.commit()
+        flash(_("Verarbeitungsverzeichnis gespeichert."), "success")
+        return redirect(url_for("admin.processing_record"))
+    return render_template("admin/processing.html", s=get_setting, sections=processing.sections(),
+                           missing=processing.missing(), notes=processing.notes(), updated=processing.updated(),
+                           legal_bases=processing.legal_bases(), operations=processing.operations(),
+                           line_max=processing.LINE_MAX, text_max=processing.TEXT_MAX)
+
+
+@bp.route("/verarbeitungsverzeichnis/druck")
+@admin_required
+def processing_print():
+    """The finished record to print or save as PDF with the browser."""
+    from datetime import datetime
+
+    from .. import __version__, processing
+    return render_template("admin/processing_print.html", s=get_setting, sections=processing.sections(),
+                           missing=dict(processing.missing()), updated=processing.updated(),
+                           legal_bases=processing.legal_bases(), operations=processing.operations(),
+                           today=datetime.now(), version=__version__)
 
 
 @bp.route("/versionspruefung", methods=["POST"])

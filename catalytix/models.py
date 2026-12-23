@@ -582,6 +582,32 @@ DEFAULT_SETTINGS = {
     "imprint_url": "",
     "privacy_url": "",
     "registration_notify_admins": "1",
+    # Record of processing activities, Art. 30 GDPR (processing.py): what the program cannot know by itself
+    "vvt_controller_name": "",
+    "vvt_controller_address": "",
+    "vvt_controller_head": "",
+    "vvt_controller_phone": "",
+    "vvt_controller_email": "",
+    "vvt_dpo_none": "0",       # no data protection officer appointed (not required)
+    "vvt_dpo_name": "",
+    "vvt_dpo_address": "",
+    "vvt_dpo_phone": "",
+    "vvt_dpo_email": "",
+    "vvt_dept": "",
+    "vvt_contact": "",
+    "vvt_operation": "",       # own | provider
+    "vvt_provider": "",
+    "vvt_dpa": "",             # data processing agreement with the provider: yes | no
+    "vvt_legal_basis": "",     # contract | legal | public | legitimate | consent
+    "vvt_legal_note": "",
+    "vvt_add_purposes": "",    # additions to the parts derived from the settings
+    "vvt_add_subjects": "",
+    "vvt_add_data": "",
+    "vvt_add_recipients": "",
+    "vvt_add_transfer": "",
+    "vvt_add_deletion": "",
+    "vvt_add_measures": "",
+    "vvt_updated": "",         # last change of these entries
     # Appearance
     "brand_logo": "",
     "brand_favicon": "",

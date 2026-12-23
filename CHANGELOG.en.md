@@ -2,6 +2,14 @@
 
 The current version is shown at the bottom left of the sidebar after signing in. German version: [CHANGELOG.md](CHANGELOG.md).
 
+## 3.7.0 – 2026-12-23
+**New**
+- **Record of processing activities under Art. 30 GDPR** in *Settings → Privacy*: a form for the data protection
+  officer. You enter the controller, the data protection officer, who runs the server and the legal basis once. The
+  program takes purposes, data subjects, data, recipients, deletion periods and protective measures from the current
+  settings; your own additions are kept. Missing mandatory details are shown, and the print view can be saved as a PDF.
+- The diagnostic package never contains these details, only whether a field is filled in.
+
 ## 3.6.2 – 2026-12-10
 **Security**
 - **Security update as soon as a fix is there:** if the published image has a HIGH or CRITICAL vulnerability with a

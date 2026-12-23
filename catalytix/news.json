@@ -1,5 +1,23 @@
 [
  {
+  "version": "3.7.0",
+  "date": "2026-12-23",
+  "items": [
+   {
+    "kind": "new",
+    "audience": "admin",
+    "de": {
+     "title": "Verarbeitungsverzeichnis für den Datenschutz",
+     "text": "Unter Einstellungen → Datenschutz füllen Sie das Verzeichnis nach Art. 30 DSGVO aus. Daten, Empfänger, Löschfristen und Schutzmaßnahmen trägt das Programm selbst ein; das Ergebnis speichern Sie als PDF."
+    },
+    "en": {
+     "title": "Record of processing for data protection",
+     "text": "Under Settings → Privacy you fill in the record required by Art. 30 GDPR. The program enters data, recipients, deletion periods and protective measures itself; save the result as a PDF."
+    }
+   }
+  ]
+ },
+ {
   "version": "3.6.2",
   "date": "2026-12-10",
   "items": [

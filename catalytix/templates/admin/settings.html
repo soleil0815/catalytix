@@ -209,6 +209,15 @@
       {% if s('retention_last_result') %}<p class="muted" style="font-size: 13px; margin: 0 0 10px">{{ _("Letzter Lauf:") }} {{ retention_result }}</p>{% endif %}
       <button class="btn sm" type="submit" form="retention-now">{{ icon("check") }} {{ _("Jetzt bereinigen") }}</button>
     </section>
+
+    <section class="card card-pad" id="verzeichnis">
+      <h2 style="margin-bottom: 6px">{{ icon("edit") }} {{ _("Verarbeitungsverzeichnis") }}</h2>
+      <p class="muted" style="font-size: 13.5px">{{ _("Für den Datenschutzbeauftragten (Art. 30 DSGVO): Das Programm trägt ein, welche Daten es wozu und wie lange speichert. Sie ergänzen Verantwortlichen, Datenschutzbeauftragten und Betrieb.") }}</p>
+      {% if record_missing %}<p class="notice warn" style="font-size: 13.5px">{{ icon("alert") }}<span>{{ _n("Es fehlt noch {n} Pflichtangabe.", "Es fehlen noch {n} Pflichtangaben.", record_missing) }}</span></p>
+      {% else %}<p class="notice ok" style="font-size: 13.5px">{{ icon("check") }}<span>{{ _("Alle Pflichtangaben sind ausgefüllt.") }}{% if record_updated %} {{ _("Zuletzt geändert: {when}", when=record_updated|day) }}{% endif %}</span></p>{% endif %}
+      <div class="actions" style="margin-top: 12px"><a class="btn sm primary" href="{{ url_for('admin.processing_record') }}">{{ icon("edit") }} {{ _("Ausfüllen") }}</a>
+        {% if record_started %}<a class="btn sm" href="{{ url_for('admin.processing_print') }}">{{ _("Druckansicht") }}</a>{% endif %}</div>
+    </section>
     {% endif %}
   </div>
   <div class="actions" style="margin-top: 20px; justify-content: flex-end">

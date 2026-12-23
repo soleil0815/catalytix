@@ -1,6 +1,6 @@
 # Catalytix
 
-**Version 3.6.2** – Änderungen siehe [CHANGELOG.md](CHANGELOG.md) ([englisch](CHANGELOG.en.md)). · [English version](README.md) · Entwickelt von [helfi.space](https://helfi.space)
+**Version 3.7.0** – Änderungen siehe [CHANGELOG.md](CHANGELOG.md) ([englisch](CHANGELOG.en.md)). · [English version](README.md) · Entwickelt von [helfi.space](https://helfi.space)
 
 Webbasierte Bibliotheksverwaltung mit ISBN-Scan, Ausleihe, Gruppen und Anmeldung über Active Directory (Windows Server oder Samba). Freie Software unter der [GNU AGPL v3](#lizenz). „Catalytix“ ist der Projektname – in der Oberfläche erscheint nur der Name Ihrer Bibliothek.
 
@@ -407,6 +407,8 @@ Catalytix ist darauf ausgelegt, dass die Browser der Nutzer **nur mit Ihrem eige
 In die Datenschutzerklärung gehört, was Catalytix speichert: Name, Benutzername, E-Mail-Adresse, Gruppenzugehörigkeit, Ausleihen mit Datum, Protokoll der versendeten E-Mails, bei Zwei-Faktor-Anmeldung die registrierten Schlüssel. Mit dem **AD-Personen-Cache** (siehe Active Directory) zusätzlich Name, Benutzername, E-Mail und Gruppen aller AD-Personen, die die Bibliothek nutzen dürfen – auch ohne Ausleihe; sie werden beim Abgleich gelöscht, sobald jemand im AD deaktiviert, gelöscht oder nicht mehr berechtigt ist, und sofort beim Abschalten. Das **Programmprotokoll** im Datenordner (`data/logs/`, ab 3.4.0) enthält Benutzernamen und IP-Adressen von Anmeldungen und Fehlern und wird nach 31 Tagen gelöscht. Wird der Server von jemand anderem als der Einrichtung selbst betrieben, brauchen Sie einen Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO).
 
 **Aufbewahrungsfristen** (*Einstellungen → Datenschutz → Aufbewahrung*, Standard **12 Monate**): Abgeschlossene Ausleihen werden die eingestellte Zeit nach der Rückgabe automatisch gelöscht, ebenso Einträge im E-Mail-Protokoll. Pro Buch bleibt nur die Anzahl der Ausleihen erhalten, damit die Statistik stimmt. Laufende und überfällige Ausleihen sowie die Mahn-Einträge dazu werden nie gelöscht. Der Lauf erfolgt einmal täglich automatisch; „Jetzt bereinigen“ oder `flask --app wsgi apply-retention` startet ihn sofort. Wird ein Benutzer gelöscht, verschwinden seine Ausleihen sofort (die Anzahl pro Buch bleibt). Nicht bestätigte Selbstregistrierungen werden nach 7 Tagen gelöscht. Die Frist gehört ebenfalls in die Datenschutzerklärung.
+
+**Verarbeitungsverzeichnis nach Art. 30 DSGVO** (*Einstellungen → Datenschutz → Verarbeitungsverzeichnis*, ab 3.7.0): Vorlage für den Datenschutzbeauftragten. Sie tragen Verantwortlichen, Datenschutzbeauftragten, Betrieb des Servers und Rechtsgrundlage ein; Zwecke, betroffene Personen, Daten, Empfänger, Löschfristen und Schutzmaßnahmen folgen den aktuellen Einstellungen und lassen sich ergänzen. Ausgabe über die Druckansicht als PDF. Rechtsgrundlage und Vollständigkeit sollte der Datenschutzbeauftragte prüfen.
 
 ## Sicherheit
 

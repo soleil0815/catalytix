@@ -59,11 +59,17 @@ NAMES = {"library_name", "ldap_server", "ldap_bind_dn", "ldap_upn_suffix", "ldap
          "retention_last_result", "dircache_result"}
 # Free texts (sender name, footer, sign-in page): can name the organisation in any words – never their content,
 # only "Vorgabe" or "eigener Text (N Zeichen)" (3.4.1: the sender name had slipped through as text)
-FREE_TEXT = {"smtp_from_name", "mail_footer", "login_eyebrow", "login_text"}
+FREE_TEXT = {"smtp_from_name", "mail_footer", "login_eyebrow", "login_text",
+             # record of processing activities (3.7.0): names, addresses and wording of the organisation
+             "vvt_controller_name", "vvt_controller_address", "vvt_controller_head", "vvt_controller_phone",
+             "vvt_controller_email", "vvt_dpo_name", "vvt_dpo_address", "vvt_dpo_phone", "vvt_dpo_email", "vvt_dept",
+             "vvt_contact", "vvt_provider", "vvt_legal_note", "vvt_add_purposes", "vvt_add_subjects", "vvt_add_data",
+             "vvt_add_recipients", "vvt_add_transfer", "vvt_add_deletion", "vvt_add_measures"}
 # Group rules: every line is a group name or AD path – each becomes GRUPPE-nn
 RULES = {"ldap_login_rules", "ldap_librarian_rules", "ldap_admin_rules"}
 # Switches, numbers, modes, timestamps: shown as they are
 PLAIN = {
+    "vvt_dpo_none", "vvt_operation", "vvt_dpa", "vvt_legal_basis", "vvt_updated",
     "loan_days", "max_extensions", "extension_days", "max_loans", "reader_can_borrow", "self_checkout",
     "self_return", "self_extend", "reservations_enabled", "reservation_hold_days", "reservation_max",
     "catalog_visibility", "isbn_sources", "reading_sample_google", "passkey_login", "passkey_default_on",

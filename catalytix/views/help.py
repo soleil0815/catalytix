@@ -69,7 +69,8 @@ TOPICS: tuple[Topic, ...] = (
     Topic("email", ROLE_ADMIN, "E-Mail-Versand", "E-mail delivery", ("admin.email",)),
     Topic("branding", ROLE_ADMIN, "Erscheinungsbild", "Branding", ("admin.branding",)),
     Topic("backups", ROLE_ADMIN, "Datensicherung", "Backups", ("admin.backups",)),
-    Topic("privacy", ROLE_ADMIN, "Datenschutz und Aufbewahrung", "Privacy and retention", ()),
+    Topic("privacy", ROLE_ADMIN, "Datenschutz und Aufbewahrung", "Privacy and retention",
+          ("admin.processing_record", "admin.processing_print")),
     Topic("maintenance", ROLE_ADMIN, "Update und Wartung", "Updates and maintenance", ()),
 )
 

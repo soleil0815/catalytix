@@ -402,6 +402,7 @@
   <tr><td>Sicherheit → Automatische Abmeldung</td><td>Fristen ohne Aktivität für alle, für Admins und von außen; Warnung vorher, Abmelden beim Schließen des Browsers (siehe unten).</td></tr>
   <tr><td>Datenschutz → Rechtliches</td><td>Adressen von <b>Impressum</b> und <b>Datenschutzerklärung</b> (z. B. auf der Website des Instituts). Sie erscheinen auf der Anmeldeseite, in der Seitenleiste und in jeder E-Mail. Bei Betrieb im Internet in der Regel Pflicht.</td></tr>
   <tr><td>Datenschutz → Aufbewahrung</td><td>Löschfrist für abgeschlossene Ausleihen und E-Mail-Protokoll (siehe 5.9).</td></tr>
+  <tr><td>Datenschutz → Verarbeitungsverzeichnis</td><td>Verzeichnis nach Art. 30 DSGVO für den Datenschutzbeauftragten ausfüllen und drucken (siehe 5.9).</td></tr>
   <tr><td>Wartung → Diagnosepaket</td><td>Anonymes Paket für die Fehlersuche herunterladen, Platzhalter nachschlagen.</td></tr>
   <tr><td>Wartung → Neue Versionen</td><td>Tägliche Suche nach neuen Versionen ein/aus (Standard an), Stand, <span class="ui">Jetzt prüfen</span>.</td></tr>
 </table>
@@ -450,6 +451,14 @@
 <p>Laufende und überfällige Ausleihen werden nie gelöscht. Der Lauf erfolgt einmal täglich; <span class="ui">Jetzt bereinigen</span> startet ihn sofort.</p>
 <figure class="third"><img src="img/36-aufbewahrung.jpg" style="width:62%"><figcaption><b>Abb. 40</b> – Aufbewahrungsfrist.</figcaption></figure>
 <div class="box note"><span class="label">Für die Datenschutzerklärung</span>Gespeichert werden: Name, Benutzername, E-Mail-Adresse, Gruppenzugehörigkeit, Ausleihen mit Datum, das E-Mail-Protokoll und – bei Zwei-Faktor-Anmeldung – die registrierten Schlüssel. Die Aufbewahrungsfrist und die Dauer der Datensicherungen (bei 10 täglichen Sicherungen bis zu 10 Tage länger, Sicherungen vor einem Update höchstens 30 Tage) gehören mit hinein. Das Programm lädt keine Inhalte von fremden Servern: Schriften, Cover und Barcode-Erkennung kommen vom eigenen Server, es gibt kein Tracking und nur technisch notwendige Cookies.</div>
+<p><b>Verarbeitungsverzeichnis für den Datenschutzbeauftragten:</b> Nach Art. 30 DSGVO führt die Einrichtung ein Verzeichnis ihrer Verarbeitungstätigkeiten. Unter <span class="path">Einstellungen → Datenschutz → Verarbeitungsverzeichnis</span> öffnet <span class="ui">Ausfüllen</span> das Formular dazu:</p>
+<ul>
+  <li><b>Einmal ausfüllen:</b> Verantwortlicher, Datenschutzbeauftragter, Betrieb des Servers (selbst oder durch einen Dienstleister) und Rechtsgrundlage. Pflichtangaben sind mit * gekennzeichnet; oben steht, was noch fehlt.</li>
+  <li><b>Trägt das Programm ein:</b> Zwecke, betroffene Personen, Daten, Empfänger, Löschfristen und Schutzmaßnahmen – immer passend zu den aktuellen Einstellungen. Unter <span class="ui">Ergänzungen</span> fügen Sie eigene Angaben hinzu; sie bleiben erhalten, wenn sich Einstellungen ändern.</li>
+  <li><b>Weitergeben:</b> <span class="ui">Druckansicht</span> und dort <span class="ui">Drucken oder als PDF speichern</span>. Solange Pflichtangaben fehlen, steht „Entwurf“ darauf.</li>
+</ul>
+<p>Das Verzeichnis beschreibt nur dieses Programm und ist eine Vorlage: Rechtsgrundlage und Vollständigkeit prüft der Datenschutzbeauftragte.</p>
+<figure><img src="img/44-verarbeitungsverzeichnis.jpg"><figcaption><b>Abb. 41</b> – Verarbeitungsverzeichnis: Formular für Verantwortlichen und Datenschutzbeauftragten.</figcaption></figure>
 
 <h3 data-mark="s-backup">Datensicherung</h3>
 <p>Die Datenbank wird <b>jeden Tag automatisch gesichert</b> (Standard ab 2 Uhr nachts), im laufenden Betrieb und mit einer Prüfung jeder Sicherung auf Beschädigung. Aufbewahrt werden die <b>neuesten 10 Sicherungen</b>; die Anzahl ist von 1 bis 100 einstellbar, ältere werden automatisch gelöscht.</p>
@@ -459,7 +468,7 @@
   <li>Schlägt eine Sicherung fehl, erscheint ein <b>!</b> am Menüpunkt und alle Administratoren bekommen eine E-Mail.</li>
   <li><b>Vor jedem Versionswechsel</b> sichert das Programm beim Start selbst („vor Update auf X.Y.Z“). Die drei neuesten dieser Sicherungen bleiben 30 Tage lang zusätzlich zu den täglichen erhalten – sie sind der Weg zurück zu einer früheren Version (Kapitel 6.3). Danach zählen sie wie alle anderen.</li>
 </ul>
-<figure><img src="img/37-datensicherung.jpg"><figcaption><b>Abb. 41</b> – Datensicherung mit Einstellungen, Status und vorhandenen Sicherungen.</figcaption></figure>
+<figure><img src="img/37-datensicherung.jpg"><figcaption><b>Abb. 42</b> – Datensicherung mit Einstellungen, Status und vorhandenen Sicherungen.</figcaption></figure>
 <div class="box warn"><span class="label">Wichtig</span>Die Sicherungen liegen auf demselben Server. Sie schützen vor Bedienfehlern und missglückten Updates, nicht vor einem Festplattenausfall. Lassen Sie den Sicherungsordner regelmäßig an einen anderen Ort kopieren, z. B. auf ein NAS.</div>
 
 <!-- ============================================================ 6 -->
@@ -531,11 +540,11 @@ docker compose start catalytix</pre>
 <h3 data-mark="s-diagnose">Diagnosepaket</h3>
 <p>Wenn etwas nicht funktioniert, hilft ein Diagnosepaket bei der Fehlersuche. Sie finden es unter <span class="path">Einstellungen → Wartung</span>: Zeitraum wählen, <span class="ui">Diagnosepaket herunterladen</span>. Die ZIP-Datei enthält Version und Versionsverlauf, System, HTTPS und Proxy, alle Einstellungen, Verbindungstests (Active Directory, E-Mail, Google Books, Datensicherung), Zahlen statt Daten und das Programmprotokoll des Zeitraums.</p>
 <p>Das Paket ist <b>immer anonym</b>: Namen, E-Mail- und IP-Adressen, Rechner, Domäne und AD-Pfade sind durch Platzhalter wie <code>BENUTZER-007</code> oder <code>host-02</code> ersetzt, Kennwörter und Schlüssel sind nie enthalten. Die Platzhalter bleiben dauerhaft gleich. Nennt Ihnen jemand einen Platzhalter, zeigt <span class="ui">Platzhalter nachschlagen</span>, wer oder was dahintersteckt – diese Zuordnung verlässt den Server nie.</p>
-<figure><img src="img/42-wartung.jpg"><figcaption><b>Abb. 42</b> – Einstellungen → Wartung: Diagnosepaket und neue Versionen.</figcaption></figure>
+<figure><img src="img/42-wartung.jpg"><figcaption><b>Abb. 43</b> – Einstellungen → Wartung: Diagnosepaket und neue Versionen.</figcaption></figure>
 <h3 data-mark="s-versionen">Hinweis auf neue Versionen</h3>
 <p>Einmal am Tag fragt der Server bei GitHub nach, ob eine neuere Version veröffentlicht ist – übertragen wird nur die Anfrage selbst, keine Daten der Bibliothek. Ist das seit einem Tag der Fall, sehen Administratoren auf der <span class="ui">Übersicht</span> einen Hinweis mit der neuen Versionsnummer, einem Link <span class="ui">Was ist neu?</span> und dem Befehl <code>./update.sh --pull</code>. Wer automatisch aktualisiert (Watchtower, Dockhand), ist bis dahin schon auf der neuen Version und sieht den Hinweis nie.</p>
 <p><span class="ui">Für diese Version ausblenden</span> blendet ihn aus, bis die nächste Version erscheint. Unter <span class="path">Einstellungen → Wartung → Neue Versionen</span> stehen installierte und neueste Version, wann zuletzt geprüft wurde und ob GitHub erreichbar war; dort lässt sich die Prüfung abschalten oder mit <span class="ui">Jetzt prüfen</span> sofort ausführen. Catalytix aktualisiert sich nie selbst.</p>
-<figure><img src="img/43-neue-version.jpg"><figcaption><b>Abb. 43</b> – Hinweis auf der Übersicht, wenn eine neuere Version verfügbar ist.</figcaption></figure>
+<figure><img src="img/43-neue-version.jpg"><figcaption><b>Abb. 44</b> – Hinweis auf der Übersicht, wenn eine neuere Version verfügbar ist.</figcaption></figure>
 <div class="box tip"><span class="label">Ausgesperrt?</span>Geht die Anmeldung nicht, erstellt <code>flask --app wsgi diagnose</code> das Paket über die Konsole; es liegt danach im Datenordner unter <code>diagnose/</code>.</div>
 <div class="box tip"><span class="label">Version und Lizenz</span>Die Seite <span class="path">Über dieses Programm</span> (Klick auf die Versionsnummer in der Seitenleiste) zeigt Version, Lizenz, den Entwickler (<a href="https://helfi.space">helfi.space</a>) und den Link zum Quellcode. Das Programm ist freie Software unter der GNU AGPL v3.</div>
 

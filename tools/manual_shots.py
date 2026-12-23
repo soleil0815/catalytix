@@ -146,6 +146,19 @@ def seed(lang: str) -> None:
     }.items():
         set_setting(key, value)
 
+    record = {      # record of processing activities (screenshot 44)
+        "de": {"vvt_controller_name": "Ausbildungsinstitut Beispiel", "vvt_controller_address":
+               "Musterweg 1\n12345 Musterstadt", "vvt_controller_head": "Maria Muster (Leitung)",
+               "vvt_contact": "Ben Verwalter", "vvt_dept": "Bibliothek", "vvt_dpo_name": "Dana Beispiel",
+               "vvt_controller_email": "info@firma.local", "vvt_dpo_email": "datenschutz@firma.local"},
+        "en": {"vvt_controller_name": "Example Training Centre", "vvt_controller_address":
+               "1 Sample Street\n12345 Sampletown", "vvt_controller_head": "Mary Sample (Director)",
+               "vvt_contact": "Ben Librarian", "vvt_dept": "Library", "vvt_dpo_name": "Dana Example",
+               "vvt_controller_email": "info@firma.local", "vvt_dpo_email": "privacy@firma.local"}}[lang]
+    for key, value in {**record, "vvt_operation": "own", "vvt_legal_basis": "contract",
+                       "vvt_updated": now.isoformat()}.items():
+        set_setting(key, value)
+
     groups = []
     for name, desc, color, lendable in t["groups"]:
         g = Group(name=name, description=desc, color=color, lendable=lendable)
@@ -493,6 +506,11 @@ def shots(s: Shooter) -> dict[str, Callable[[], None]]:
     def p43() -> None:
         p = s.page("anna")      # this one at 1.5× like the page around it; s.go(p, "/")
         s.box(p, "form[action$='/versionshinweis/aus']", "43-neue-version.jpg", closest=".notice, section")
+
+    def p44() -> None:
+        p = s.page("anna"); s.go(p, "/admin/verarbeitungsverzeichnis")
+        p.evaluate("document.querySelector('[data-record-notes]').remove()")     # "opened without HTTPS": only here
+        s.save(p, "44-verarbeitungsverzeichnis.jpg")
 
     return {k[1:]: v for k, v in locals().items() if k.startswith("p") and k[1:3].isdigit()}
 

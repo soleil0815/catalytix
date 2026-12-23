@@ -410,6 +410,7 @@
   <tr><td>Security → Automatic sign-out</td><td>Time limits without activity for everyone, for admins and from outside; warning beforehand, sign-out when the browser is closed (see below).</td></tr>
   <tr><td>Privacy → Legal</td><td>Addresses of the <b>legal notice</b> and the <b>privacy policy</b> (e.g. on the institute's website). They appear on the sign-in page, in the sidebar and in every email. Usually mandatory when running on the internet.</td></tr>
   <tr><td>Privacy → Retention</td><td>Deletion period for completed loans and the email log (see 5.9).</td></tr>
+  <tr><td>Privacy → Record of processing</td><td>Fill in and print the record under Art. 30 GDPR for the data protection officer (see 5.9).</td></tr>
   <tr><td>Maintenance → Diagnostic package</td><td>Download an anonymous package for troubleshooting, look up placeholders.</td></tr>
   <tr><td>Maintenance → New versions</td><td>Daily check for new versions on/off (default on), status, <span class="ui">Check now</span>.</td></tr>
 </table>
@@ -458,6 +459,14 @@
 <p>Current and overdue loans are never deleted. The clean-up runs once a day; <span class="ui">Clean up now</span> starts it immediately.</p>
 <figure class="third"><img src="img/en/36-aufbewahrung.jpg" style="width:62%"><figcaption><b>Fig. 40</b> – Retention period.</figcaption></figure>
 <div class="box note"><span class="label">For the privacy policy</span>Stored are: name, username, email address, group membership, loans with dates, the email log and – with two-factor sign-in – the registered keys. The retention period and how long backups are kept (with 10 daily backups up to 10 days longer, backups before an update at most 30 days) belong in it too. The program does not load any content from third-party servers: fonts, covers and barcode recognition come from your own server, there is no tracking and only technically necessary cookies.</div>
+<p><b>Record of processing for the data protection officer:</b> under Art. 30 GDPR, the organisation keeps a record of its processing activities. Under <span class="path">Settings → Privacy → Record of processing</span>, <span class="ui">Fill in</span> opens the form for it:</p>
+<ul>
+  <li><b>Fill in once:</b> controller, data protection officer, operation of the server (yourself or by a service provider) and legal basis. Mandatory details are marked with *; the top of the page shows what is still missing.</li>
+  <li><b>Entered by the program:</b> purposes, data subjects, data, recipients, deletion periods and protective measures – always matching the current settings. Under <span class="ui">Additions</span> you add your own details; they are kept when settings change.</li>
+  <li><b>Passing it on:</b> <span class="ui">Print view</span> and there <span class="ui">Print or save as PDF</span>. As long as mandatory details are missing, it is marked “Draft”.</li>
+</ul>
+<p>The record describes only this program and is a template: the data protection officer checks the legal basis and completeness.</p>
+<figure><img src="img/en/44-verarbeitungsverzeichnis.jpg"><figcaption><b>Fig. 41</b> – Record of processing: form for the controller and the data protection officer.</figcaption></figure>
 
 <h3 data-mark="s-backup">Backup</h3>
 <p>The database is <b>backed up automatically every day</b> (by default from 2 a.m.), while the library keeps running, and every backup is checked for damage. The <b>newest 10 backups</b> are kept; the number can be set from 1 to 100, older ones are deleted automatically.</p>
@@ -467,7 +476,7 @@
   <li>If a backup fails, a <b>!</b> appears at the menu item and all administrators receive an email.</li>
   <li><b>Before every version change</b> the program backs up by itself when starting (“before update to X.Y.Z”). The three newest of these backups are kept for 30 days in addition to the daily ones – they are the way back to an earlier version (chapter 6.3). After that, they count like all the others.</li>
 </ul>
-<figure><img src="img/en/37-datensicherung.jpg"><figcaption><b>Fig. 41</b> – Backup with settings, status and existing backups.</figcaption></figure>
+<figure><img src="img/en/37-datensicherung.jpg"><figcaption><b>Fig. 42</b> – Backup with settings, status and existing backups.</figcaption></figure>
 <div class="box warn"><span class="label">Important</span>The backups are stored on the same server. They protect against operating errors and failed updates, not against a disk failure. Have the backup folder copied to another place regularly, e.g. to a NAS.</div>
 
 <!-- ============================================================ 6 -->
@@ -539,11 +548,11 @@ docker compose start catalytix</pre>
 <h3 data-mark="s-diagnose">Diagnostic package</h3>
 <p>When something does not work, a diagnostic package helps with troubleshooting. You find it under <span class="path">Settings → Maintenance</span>: choose a period, <span class="ui">Download diagnostic package</span>. The ZIP file contains version and version history, system, HTTPS and proxy, all settings, connection tests (Active Directory, email, Google Books, backup), counts instead of data and the program log of the period.</p>
 <p>The package is <b>always anonymous</b>: names, email and IP addresses, computers, domain and AD paths are replaced by placeholders such as <code>BENUTZER-007</code> or <code>host-02</code>; passwords and keys are never included. The placeholders stay the same permanently. If someone gives you a placeholder, <span class="ui">Look up placeholders</span> shows who or what is behind it – this mapping never leaves the server.</p>
-<figure><img src="img/en/42-wartung.jpg"><figcaption><b>Fig. 42</b> – Settings → Maintenance: diagnostic package and new versions.</figcaption></figure>
+<figure><img src="img/en/42-wartung.jpg"><figcaption><b>Fig. 43</b> – Settings → Maintenance: diagnostic package and new versions.</figcaption></figure>
 <h3 data-mark="s-versionen">Notice about new versions</h3>
 <p>Once a day, the server asks GitHub whether a newer version has been published – only the request itself is sent, no library data. If that has been the case for a day, administrators see a notice on the <span class="ui">Overview</span> with the new version number, a link <span class="ui">What's new?</span> and the command <code>./update.sh --pull</code>. Anyone who updates automatically (Watchtower, Dockhand) is already on the new version by then and never sees the notice.</p>
 <p><span class="ui">Hide for this version</span> hides it until the next version appears. <span class="path">Settings → Maintenance → New versions</span> shows the installed and the latest version, when the last check took place and whether GitHub could be reached; there you can switch the check off or run it immediately with <span class="ui">Check now</span>. Catalytix never updates itself.</p>
-<figure><img src="img/en/43-neue-version.jpg"><figcaption><b>Fig. 43</b> – Notice on the overview when a newer version is available.</figcaption></figure>
+<figure><img src="img/en/43-neue-version.jpg"><figcaption><b>Fig. 44</b> – Notice on the overview when a newer version is available.</figcaption></figure>
 <div class="box tip"><span class="label">Locked out?</span>If signing in does not work, <code>flask --app wsgi diagnose</code> creates the package via the console; it is then in the data folder under <code>diagnose/</code>.</div>
 <div class="box tip"><span class="label">Version and licence</span>The page <span class="path">About this program</span> (click the version number in the sidebar) shows the version, the licence, the developer (<a href="https://helfi.space">helfi.space</a>) and the link to the source code. The program is free software under the GNU AGPL v3.</div>
 

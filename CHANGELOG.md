@@ -3,6 +3,15 @@
 Die aktuelle Version steht nach der Anmeldung unten links in der Seitenleiste. English version:
 [CHANGELOG.en.md](CHANGELOG.en.md).
 
+## 3.7.0 – 23.12.2026
+**Neu**
+- **Verarbeitungsverzeichnis nach Art. 30 DSGVO** unter *Einstellungen → Datenschutz*: ein Formular für den
+  Datenschutzbeauftragten. Verantwortlichen, Datenschutzbeauftragten, Betrieb des Servers und Rechtsgrundlage tragen
+  Sie einmal ein. Zwecke, betroffene Personen, Daten, Empfänger, Löschfristen und Schutzmaßnahmen übernimmt das
+  Programm aus den aktuellen Einstellungen; eigene Ergänzungen bleiben erhalten. Fehlende Pflichtangaben werden
+  angezeigt, die Druckansicht lässt sich als PDF speichern.
+- Das Diagnosepaket enthält diese Angaben nie, nur ob ein Feld ausgefüllt ist.
+
 ## 3.6.2 – 10.12.2026
 **Sicherheit**
 - **Sicherheitsupdate sofort, wenn eine Korrektur da ist:** Hat das veröffentlichte Image eine Lücke der Stufe
